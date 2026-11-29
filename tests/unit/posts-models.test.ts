@@ -10,6 +10,7 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "post-models-"));
   const dir = join(root, "public", "blog", "my-post");
   mkdirSync(dir, { recursive: true });
+  mkdirSync(join(dir, "folder.glb"));
   const glb = buildGlb();
   writeFileSync(join(dir, "teapot.glb"), glb);
   writeFileSync(join(dir, "teapot.webp"), WEBP);
@@ -89,12 +90,17 @@ describe("3D models in posts", () => {
   describe("fails the build with the line and a clear message", () => {
     it.each([
       ["missing alt text", "text\n\n![](teapot.glb)", 3, /a model needs alt text/],
-      ["a remote URL", "![A teapot](https://example.com/teapot.glb)", 1, /only a file name.*not a URL or a path/],
+      [
+        "a remote URL",
+        "![A teapot](https://example.com/teapot.glb)",
+        1,
+        /a model must be the name of a file.*not a URL or a data URL/,
+      ],
       [
         "a data URL",
-        "![A teapot](data:model/gltf-binary;base64,AAAA.glb)",
+        "![A teapot](data:model/gltf-binary;base64,AAAA)",
         1,
-        /the name of a file in public\/blog\/my-post\/, not a URL or a data URL/,
+        /a model must be the name of a file in public\/blog\/my-post\/, not a URL or a data URL/,
       ],
       ["a path", "![A teapot](../teapot.glb)", 1, /only a file name.*not a URL or a path/],
       ["a .gltf file", "![A teapot](teapot.gltf)", 1, /must be a \.glb file; \.gltf is not accepted/],
@@ -117,6 +123,7 @@ describe("3D models in posts", () => {
         1,
         /the model "big.glb" is 5\.0 MiB; a model may be at most 5 MiB/,
       ],
+      ["a directory named .glb", "![Directory](folder.glb)", 1, /the model "folder.glb" is not a valid \.glb file/],
       ["a file that is not a .glb", "![Not a model](text.glb)", 1, /the model "text.glb" is not a valid \.glb file/],
       ["a .glb of another version", "![Old](old.glb)", 1, /the model "old.glb" is not a valid \.glb file/],
       ["a .glb with the wrong length", "![Short](short.glb)", 1, /the model "short.glb" is not a valid \.glb file/],

@@ -148,7 +148,17 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
     throw new ImageError(line, `the model "${file}" is not in ${ctx.label}`);
   }
   const path = join(ctx.dir, file);
-  const bytes = statSync(path).size;
+  const invalid = () => new ImageError(line, `the model "${file}" is not a valid .glb file (version 2)`);
+  let bytes: number;
+  try {
+    const info = statSync(path);
+    if (!info.isFile()) {
+      throw invalid();
+    }
+    bytes = info.size;
+  } catch {
+    throw invalid();
+  }
   if (bytes > MODEL_MAX_BYTES) {
     throw new ImageError(
       line,
@@ -156,12 +166,16 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
     );
   }
   const header = Buffer.alloc(12);
-  const fd = openSync(path, "r");
-  let read = 0;
+  let read: number;
   try {
-    read = readSync(fd, header, 0, 12, 0);
-  } finally {
-    closeSync(fd);
+    const fd = openSync(path, "r");
+    try {
+      read = readSync(fd, header, 0, header.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    throw invalid();
   }
   const valid =
     read === 12 &&
@@ -169,7 +183,7 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
     header.readUInt32LE(4) === GLB_VERSION &&
     header.readUInt32LE(8) === bytes;
   if (!valid) {
-    throw new ImageError(line, `the model "${file}" is not a valid .glb file (version 2)`);
+    throw invalid();
   }
 }
 
@@ -238,6 +252,30 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
 
 const nounOf = (img: HastNode) =>
   typeof img.properties?.src === "string" && isModelFile(img.properties.src) ? "model" : "picture";
+
+// Sanitizing removes unsupported URL schemes. Diagnose model URLs while their source is still available.
+const rejectModelUrls = () => (tree: object, file: { data: object }) => {
+  const ctx = (file.data as { images?: ImageContext }).images;
+  if (!ctx) {
+    return;
+  }
+  const walk = (node: HastNode) => {
+    const src = node.properties?.src;
+    if (
+      isElement(node, "img") &&
+      typeof src === "string" &&
+      /^[a-z][a-z0-9+.-]*:/i.test(src) &&
+      (isModelFile(src) || /^data:model\/gltf(?:-binary|\+json)[;,]/i.test(src))
+    ) {
+      throw new ImageError(
+        node.position?.start.line ?? 1,
+        `a model must be the name of a file in ${ctx.label}, not a URL or a data URL`,
+      );
+    }
+    node.children?.forEach(walk);
+  };
+  walk(tree as HastNode);
+};
 
 const rehypePictures = () => (tree: object, file: { data: object }) => {
   const ctx = (file.data as { images?: ImageContext }).images;
@@ -348,6 +386,7 @@ async function buildProcessor(): Promise<Processor> {
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype)
+    .use(rejectModelUrls)
     .use(rehypeSanitize, schema)
     .use(rehypeExternalLinks)
     .use(rehypePictures)
