@@ -40,6 +40,14 @@ summary: One or two sentences (1-300 characters).
 - Without an image folder (`renderMarkdown(markdown)` with no second argument, as the `/design/` sample does) pictures are dropped.
 - Fixture: the fixture post ends with a picture; its file is `tests/fixtures/post-images/blog-engine-fixture/diagram.svg`, never in `public/`. `scripts/build-fixture.mjs` copies that folder into `out/blog/` after the build, and `check:fixture` fails if a fixture slug is in any path under `out/`.
 
+## 3D models in posts (PRD-0002, ticket #95)
+- Put `model.glb` and its still picture `model.webp` (the same name, `.webp`) in `public/blog/<slug>/` and write `![alt text](model.glb "Caption")` in the post. The still picture is required: the page shows it, and the figure carries the model's address for the viewer (ticket #96).
+- Same rules as pictures: its own paragraph at the top level, alt text required, a file name only, an exact name in the post's folder. Only `.glb` (version 2); `.gltf` is refused. At most 5 MiB per file. The build reads the 12-byte header (magic `glTF`, version 2, declared length equal to the file size) and the file size, nothing else.
+- Several models per post are allowed, also the same file twice; each reference is its own figure.
+- Output: `<figure data-model="/blog/<slug>/model.glb"><div><img src="/blog/<slug>/model.webp" ...></div><figcaption>...</figcaption></figure>`. The still picture's real size is on the `<img>`. No button and no script here: the viewer adds its own.
+- Each failure is an `ImageError` and fails `npm run build` with `content/posts/<file>.md: body: line N: <message>`: no alt text, a remote or data URL, a path, `.gltf`, a model or still picture that is not in the folder (or differs in letter case), a file over 5 MiB, a file that is not a valid `.glb`, a model that is not alone in its paragraph or is in a list or quote. Without an image folder (`/design/` sample) models are dropped like pictures.
+- Fixture: `tests/fixtures/post-images/blog-engine-fixture/teapot.glb` and `teapot.webp`, made by `node scripts/make-teapot-fixture.mjs` (a procedural teapot; run it once by hand, the results are committed). The fixture post has two model figures that use them. They never live in `public/`.
+
 ## Test fixture
 - `tests/fixtures/posts/` holds two test posts (one with code blocks in several languages, one with an unknown and one with no language, and a GFM table; the second sits 30 minutes after midnight UTC for the time-zone tests). They load only when `BLOG_FIXTURES=1`.
 - `npm run e2e` builds with the flag through `scripts/run-e2e.mjs fixture` (which calls `scripts/build-fixture.mjs`, Windows-safe). The default build never reads them; `npm run e2e:default` tests that build.
