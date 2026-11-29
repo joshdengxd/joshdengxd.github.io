@@ -162,7 +162,7 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
   if (bytes > MODEL_MAX_BYTES) {
     throw new ImageError(
       line,
-      `the model "${file}" is ${(bytes / 1024 / 1024).toFixed(1)} MiB; a model may be at most ${MODEL_MAX_BYTES / 1024 / 1024} MiB`,
+      `the model "${file}" is ${bytes} bytes; a model may be at most ${MODEL_MAX_BYTES / 1024 / 1024} MiB`,
     );
   }
   const header = Buffer.alloc(12);
@@ -217,7 +217,7 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
       throw new ImageError(line, `the model "${src}" needs a still picture "${shown}" in ${ctx.label}`);
     }
   }
-  const size = pictureSize(shown, ctx, line, model ? "still picture" : "picture");
+  const size = pictureSize(shown, ctx, line, model ? `model "${src}"'s still picture` : "picture");
   const caption = typeof title === "string" ? title.trim() : "";
   const plate: HastNode = {
     type: "element",

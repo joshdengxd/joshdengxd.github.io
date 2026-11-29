@@ -15,6 +15,8 @@ beforeAll(() => {
   writeFileSync(join(dir, "teapot.glb"), glb);
   writeFileSync(join(dir, "teapot.webp"), WEBP);
   writeFileSync(join(dir, "no-still.glb"), glb);
+  writeFileSync(join(dir, "corrupt-still.glb"), glb);
+  writeFileSync(join(dir, "corrupt-still.webp"), "unreadable picture");
   writeFileSync(join(dir, "Mixed.GLB"), glb);
   writeFileSync(join(dir, "Mixed.webp"), WEBP);
   writeFileSync(join(dir, "teapot.gltf"), "{}");
@@ -118,10 +120,16 @@ describe("3D models in posts", () => {
         /needs a still picture "no-still.webp" in public\/blog\/my-post\//,
       ],
       [
+        "a corrupt still picture",
+        "![A teapot](corrupt-still.glb)",
+        1,
+        /the size of the model "corrupt-still\.glb"'s still picture "corrupt-still\.webp" cannot be read/,
+      ],
+      [
         "a file over 5 MiB",
         "![A big one](big.glb)",
         1,
-        /the model "big.glb" is 5\.0 MiB; a model may be at most 5 MiB/,
+        /the model "big.glb" is 5242884 bytes; a model may be at most 5 MiB/,
       ],
       ["a directory named .glb", "![Directory](folder.glb)", 1, /the model "folder.glb" is not a valid \.glb file/],
       ["a file that is not a .glb", "![Not a model](text.glb)", 1, /the model "text.glb" is not a valid \.glb file/],
