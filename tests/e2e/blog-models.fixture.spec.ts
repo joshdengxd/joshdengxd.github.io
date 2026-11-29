@@ -158,6 +158,28 @@ test("when the model cannot load or WebGL is missing, the picture stays with a n
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("Show picture cancels a load in progress, takes the focus meanwhile, and leaves no viewer behind", async ({
+  page,
+}) => {
+  await page.route("**/teapot.glb", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500)); // a slow model
+    await route.continue();
+  });
+  await page.goto(POST);
+  const first = models(page).first();
+  await first.scrollIntoViewIfNeeded();
+  await first.getByRole("button", { name: START }).click();
+  const stop = first.getByRole("button", { name: "Show picture" });
+  await expect(stop).toBeFocused(); // the start button went away, so focus must not fall to the page
+  await expect(page.getByRole("status").filter({ hasText: "Loading 3D model" })).toHaveCount(1);
+  await stop.click();
+  await expect(first.getByRole("button", { name: START })).toBeFocused();
+  await page.waitForTimeout(2500); // the slow model finishes after the cancel
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator("p").filter({ hasText: "The 3D model could not be shown." })).toHaveCount(0);
+  await expect(first.locator("img")).toBeVisible();
+});
+
 test("the viewer chunk is requested on the first press and not before", async ({ page }) => {
   const requested: string[] = [];
   page.on("request", (request) => request.url().endsWith(".js") && requested.push(request.url()));

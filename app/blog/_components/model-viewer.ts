@@ -33,6 +33,11 @@ export type Viewer = {
 export type ViewerOptions = {
   /** Without a slow automatic rotation (reduced motion). */
   still: boolean;
+  /**
+   * Aborted when the viewer is stopped before it has started: nothing is built after that. The model's download itself
+   * is not cancelled (the loader cannot); its result is discarded.
+   */
+  signal?: AbortSignal;
 };
 
 const HANDLED_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "_", "Home"];
@@ -70,8 +75,32 @@ export async function startViewer(container: HTMLElement, url: string, options: 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const model: Object3D = (await loader.loadAsync(url)).scene;
+  if (options.signal?.aborted) {
+    disposeObject(model);
+    throw new DOMException("The viewer was stopped while the model loaded", "AbortError");
+  }
+  try {
+    return createViewer(container, model, options);
+  } catch (error) {
+    disposeObject(model);
+    throw error;
+  }
+}
 
+/** The renderer, then everything built on it; the renderer and its context are freed if building fails half way. */
+function createViewer(container: HTMLElement, model: Object3D, options: ViewerOptions): Viewer {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  try {
+    return buildViewer(renderer, container, model, options);
+  } catch (error) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+    throw error;
+  }
+}
+
+function buildViewer(renderer: WebGLRenderer, container: HTMLElement, model: Object3D, options: ViewerOptions): Viewer {
   renderer.setClearColor(new Color(0xffffff), 0); // transparent: the plate of the figure shows through
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

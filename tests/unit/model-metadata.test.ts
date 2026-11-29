@@ -97,6 +97,14 @@ describe("the privacy check for model files (ticket #97)", () => {
       put("named.webp", WEBP);
       put("uri.glb", buildGlb({ asset: { version: "2.0" }, buffers: [{ byteLength: 1, uri: "a.bin" }] }));
       put("uri.webp", WEBP);
+      put(
+        "mixed.glb",
+        buildGlb({
+          asset: { version: "2.0", generator: "Blender 4.2" },
+          buffers: [{ byteLength: 1, uri: "a.bin" }],
+        }),
+      );
+      put("mixed.webp", WEBP);
       put("exif.glb", buildGlb(CLEAN));
       put("exif.webp", webpWith("EXIF"));
       put("icc.glb", buildGlb(CLEAN));
@@ -133,6 +141,12 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(tool.message).toContain('asset.generator names the tool that made the file ("Blender 4.2")');
       expect(tool.message).toContain("npm run glb:clean -- public/blog/my-post/tool.glb");
       expect((await failure("![A model](extras.glb)")).message).toContain("nodes[0].extras");
+      // A uri next to something the command can remove: the command, plus a note that the uri needs a new export.
+      const mixed = await failure("![A model](mixed.glb)");
+      expect(mixed.message).toContain("asset.generator names the tool");
+      expect(mixed.message).toContain("buffers[0].uri points to a file outside the .glb");
+      expect(mixed.message).toContain("npm run glb:clean -- public/blog/my-post/mixed.glb");
+      expect(mixed.message).toContain("(a uri needs a new export with everything inside the .glb)");
       // A uri cannot be cleaned away, so the message sends the author to a new export instead of the command.
       const uri = await failure("![A model](uri.glb)");
       expect(uri.message).toContain("buffers[0].uri points to a file outside the .glb");

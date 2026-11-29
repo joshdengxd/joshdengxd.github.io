@@ -17,8 +17,8 @@ const CONTROLS_TEXT =
 const FAILED_TEXT = "The 3D model could not be shown.";
 
 /** What a screen reader is told: the failure after a failed start, or that the model is loading. */
-function statusText(active: boolean, ready: boolean, failed: boolean): string {
-  if (failed && !active) {
+function statusText(active: boolean, anyActive: boolean, ready: boolean, failed: boolean): string {
+  if (failed && !anyActive) {
     return FAILED_TEXT;
   }
   return active && !ready ? "Loading 3D model" : "";
@@ -27,23 +27,31 @@ function statusText(active: boolean, ready: boolean, failed: boolean): string {
 function ModelFigure({
   slot,
   active,
+  anyActive,
+  failed,
   onStart,
   onStop,
+  onFail,
 }: {
   slot: Slot;
   active: boolean;
+  anyActive: boolean;
+  failed: boolean;
   onStart: () => void;
   onStop: () => void;
+  onFail: () => void;
 }) {
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
   const wasActive = useRef(false);
   const helpId = useId();
   const stop = useRef(onStop);
+  const fail = useRef(onFail);
   useEffect(() => {
     stop.current = onStop;
+    fail.current = onFail;
   });
 
   useEffect(() => {
@@ -51,6 +59,7 @@ function ModelFigure({
       return;
     }
     let cancelled = false;
+    const abort = new AbortController();
     let viewer: Viewer | undefined;
     (async () => {
       try {
@@ -60,7 +69,7 @@ function ModelFigure({
           return;
         }
         const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const started = await startViewer(container, slot.url, { still });
+        const started = await startViewer(container, slot.url, { still, signal: abort.signal });
         if (cancelled) {
           started.dispose();
           return;
@@ -76,28 +85,37 @@ function ModelFigure({
           }
         });
         setReady(true);
-        started.canvas.focus();
+        // Focus moves into the viewer unless the reader has gone elsewhere while it loaded.
+        const here = document.activeElement;
+        if (here === stopButton.current || here === document.body) {
+          started.canvas.focus();
+        }
       } catch {
         if (!cancelled) {
-          setFailed(true);
+          fail.current();
           stop.current();
         }
       }
     })();
     return () => {
       cancelled = true;
+      abort.abort();
       viewer?.dispose();
       setReady(false);
     };
   }, [active, slot.url, slot.alt, helpId]);
 
-  // After the viewer stops, focus returns to the button that started it.
+  // The start button goes away when the viewer starts, so focus moves to Show picture (it cancels the load, too). After
+  // the viewer stops, focus returns to the button that started it, but only when no other viewer has started meanwhile
+  // (that one has the focus) and only when focus fell to the page because the focused button or canvas went away.
   useEffect(() => {
-    if (wasActive.current && !active) {
+    if (active) {
+      stopButton.current?.focus();
+    } else if (wasActive.current && !anyActive && document.activeElement === document.body) {
       startButton.current?.focus();
     }
     wasActive.current = active;
-  }, [active]);
+  }, [active, anyActive]);
 
   return (
     <>
@@ -105,7 +123,12 @@ function ModelFigure({
         active ? (
           <>
             <div ref={holder} className={styles.modelHolder} data-ready={ready} />
-            <button type="button" className={`${styles.modelButton} ${styles.modelStop}`} onClick={onStop}>
+            <button
+              ref={stopButton}
+              type="button"
+              className={`${styles.modelButton} ${styles.modelStop}`}
+              onClick={onStop}
+            >
               Show picture
             </button>
             {ready ? null : (
@@ -121,7 +144,6 @@ function ModelFigure({
             className={styles.modelButton}
             aria-label={`View in 3D: ${slot.alt}`}
             onClick={() => {
-              setFailed(false);
               onStart();
             }}
           >
@@ -137,14 +159,14 @@ function ModelFigure({
               {CONTROLS_TEXT}
             </p>
           ) : null}
-          {failed && !active ? (
+          {failed && !anyActive ? (
             <p className={styles.modelHelp} aria-hidden="true">
               {FAILED_TEXT}
             </p>
           ) : null}
           {/* A live region that stays in the page, so a screen reader announces the text when it changes. */}
           <span className="visually-hidden" role="status">
-            {statusText(active, ready, failed)}
+            {statusText(active, anyActive, ready, failed)}
           </span>
         </>,
         slot.help,
@@ -157,6 +179,8 @@ export function PostBody({ html, className }: { html: string; className: string 
   const body = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  // The figure whose viewer failed to start; any later start clears it, so a stale note never stays on the page.
+  const [failedIndex, setFailedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const root = body.current;
@@ -196,7 +220,13 @@ export function PostBody({ html, className }: { html: string; className: string 
           key={`${slot.url}-${index}`}
           slot={slot}
           active={activeIndex === index}
-          onStart={() => setActiveIndex(index)}
+          anyActive={activeIndex !== null}
+          failed={failedIndex === index}
+          onStart={() => {
+            setFailedIndex(null);
+            setActiveIndex(index);
+          }}
+          onFail={() => setFailedIndex(index)}
           onStop={() => setActiveIndex((current) => (current === index ? null : current))}
         />
       ))}
