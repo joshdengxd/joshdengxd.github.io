@@ -11,7 +11,8 @@ const JSON_CHUNK = 0x4e4f534a; // "JSON"
 // A name that looks like a file name or a path on someone's disk, not a name for a part of the model.
 const FILE_EXTENSION =
   /\.(png|jpe?g|webp|gif|tga|bmp|tiff?|exr|hdr|psd|kra|blend\d*|fbx|obj|gltf|glb|dae|3ds|stl|ply|usd[az]?|max|mb|ma|zprj|zpac|avt|spp|sbsar|ztn)$/i;
-const PATH_LIKE = /[\\/]|^[A-Za-z]:|\/(?:Users|home)\//;
+const PATH_LIKE = /[\\/]/; // a slash or backslash also covers drive letters and /Users/ or /home/ paths
+const XMP_EXTENSION = "KHR_xmp_json_ld"; // the standard place for author and tool metadata in a glTF
 
 /** @param {unknown} name */
 export function isFileLikeName(name) {
@@ -87,6 +88,11 @@ export function findGlbMetadata(json) {
   if (typeof asset.copyright === "string" && asset.copyright !== "") {
     found.push({ field: "asset.copyright", what: "holds a copyright or author line" });
   }
+  for (const list of ["extensionsUsed", "extensionsRequired"]) {
+    if (Array.isArray(json[list]) && json[list].includes(XMP_EXTENSION)) {
+      found.push({ field: list, what: `lists ${XMP_EXTENSION}, which carries author and tool metadata` });
+    }
+  }
   const walk = (value, path) => {
     if (Array.isArray(value)) {
       value.forEach((item, i) => walk(item, `${path}[${i}]`));
@@ -94,6 +100,8 @@ export function findGlbMetadata(json) {
       for (const [key, child] of Object.entries(value)) {
         if (key === "extras") {
           found.push({ field: `${path}.extras`.replace(/^\./, ""), what: "holds extra data from the tool" });
+        } else if (key === XMP_EXTENSION) {
+          found.push({ field: `${path}.${key}`.replace(/^\./, ""), what: "holds XMP metadata (author, tool)" });
         } else {
           walk(child, path ? `${path}.${key}` : key);
         }
@@ -135,16 +143,29 @@ function cleanJson(json) {
       value.forEach((item, i) => walk(item, `${path}[${i}]`));
     } else if (value && typeof value === "object") {
       for (const key of Object.keys(value)) {
-        if (key === "extras") {
+        if (key === "extras" || key === XMP_EXTENSION) {
           Reflect.deleteProperty(value, key);
-          removed.push(`${path}.extras`.replace(/^\./, ""));
+          removed.push(`${path}.${key}`.replace(/^\./, ""));
         } else {
           walk(value[key], path ? `${path}.${key}` : key);
         }
       }
+      // An `extensions` object that the removal emptied goes too.
+      if (value.extensions && typeof value.extensions === "object" && Object.keys(value.extensions).length === 0) {
+        Reflect.deleteProperty(value, "extensions");
+      }
     }
   };
   walk(json, "");
+  for (const list of ["extensionsUsed", "extensionsRequired"]) {
+    if (Array.isArray(json[list]) && json[list].includes(XMP_EXTENSION)) {
+      json[list] = json[list].filter((name) => name !== XMP_EXTENSION);
+      removed.push(list);
+      if (json[list].length === 0) {
+        Reflect.deleteProperty(json, list);
+      }
+    }
+  }
   for (const kind of NAMED) {
     (json[kind] ?? []).forEach((item, i) => {
       if (item && typeof item === "object" && isFileLikeName(item.name)) {

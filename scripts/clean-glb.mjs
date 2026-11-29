@@ -28,7 +28,7 @@ console.log(
 );
 if (result.kept.length > 0) {
   console.error(
-    `glb:clean: ${file}: cannot remove ${result.kept.join(", ")} (export the model with everything inside the .glb)`,
+    `glb:clean: ${file}: ${result.removed.length > 0 ? "partly cleaned; " : ""}cannot remove ${result.kept.join(", ")} (export the model with everything inside the .glb)`,
   );
   process.exit(1);
 }

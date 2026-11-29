@@ -16,7 +16,10 @@ function viewerChunks(): { name: string; bytes: number; gzip: number }[] {
     .filter((name) => name.endsWith(".js"))
     .flatMap((name) => {
       const data = readFileSync(join(CHUNKS, name));
-      return data.includes("WebGLRenderer") ? [{ name, bytes: data.length, gzip: gzipSync(data).length }] : [];
+      // Two names that only the viewer chunk holds, so a rename by the minifier or another chunk cannot fool the check.
+      return data.includes("WebGLRenderer") && data.includes("GLTFLoader")
+        ? [{ name, bytes: data.length, gzip: gzipSync(data).length }]
+        : [];
     });
 }
 

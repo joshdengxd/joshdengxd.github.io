@@ -133,7 +133,8 @@ test("the model turns slowly by itself, unless the reader prefers reduced motion
 test("when the model cannot load or WebGL is missing, the picture stays with a note, and the button works again", async ({
   page,
 }) => {
-  const note = page.getByText("The 3D model could not be shown.");
+  // The visible note; a live region with the same text announces it to a screen reader.
+  const note = page.locator("p").filter({ hasText: "The 3D model could not be shown." });
   await page.route("**/teapot.glb", (route) => route.abort());
   await page.goto(POST);
   const first = models(page).first();

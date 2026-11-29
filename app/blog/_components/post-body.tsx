@@ -14,6 +14,16 @@ type Slot = { overlay: HTMLElement; help: HTMLElement; url: string; alt: string 
 const CONTROLS_TEXT =
   "Drag to rotate. Scroll or pinch to zoom while the model has focus. Keys: arrows rotate, plus and minus zoom, Home resets, Escape shows the picture.";
 
+const FAILED_TEXT = "The 3D model could not be shown.";
+
+/** What a screen reader is told: the failure after a failed start, or that the model is loading. */
+function statusText(active: boolean, ready: boolean, failed: boolean): string {
+  if (failed && !active) {
+    return FAILED_TEXT;
+  }
+  return active && !ready ? "Loading 3D model" : "";
+}
+
 function ModelFigure({
   slot,
   active,
@@ -95,12 +105,11 @@ function ModelFigure({
         active ? (
           <>
             <div ref={holder} className={styles.modelHolder} data-ready={ready} />
-            {ready ? (
-              <button type="button" className={`${styles.modelButton} ${styles.modelStop}`} onClick={onStop}>
-                Show picture
-              </button>
-            ) : (
-              <span className={`${styles.modelButton} ${styles.modelBadge}`} role="status">
+            <button type="button" className={`${styles.modelButton} ${styles.modelStop}`} onClick={onStop}>
+              Show picture
+            </button>
+            {ready ? null : (
+              <span className={`${styles.modelButton} ${styles.modelBadge}`} aria-hidden="true">
                 Loading 3D model…
               </span>
             )}
@@ -129,10 +138,14 @@ function ModelFigure({
             </p>
           ) : null}
           {failed && !active ? (
-            <p className={styles.modelHelp} role="status">
-              The 3D model could not be shown.
+            <p className={styles.modelHelp} aria-hidden="true">
+              {FAILED_TEXT}
             </p>
           ) : null}
+          {/* A live region that stays in the page, so a screen reader announces the text when it changes. */}
+          <span className="visually-hidden" role="status">
+            {statusText(active, ready, failed)}
+          </span>
         </>,
         slot.help,
       )}
@@ -155,7 +168,8 @@ export function PostBody({ html, className }: { html: string; className: string 
     for (const figure of root.querySelectorAll<HTMLElement>("figure[data-model]")) {
       const plate = figure.firstElementChild;
       const url = figure.dataset.model;
-      if (!(plate instanceof HTMLElement) || !url) {
+      // The build writes the address; the check keeps anything else from ever reaching the loader.
+      if (!(plate instanceof HTMLElement) || !url?.startsWith("/blog/")) {
         continue;
       }
       const overlay = document.createElement("div");

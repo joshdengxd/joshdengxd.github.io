@@ -4,9 +4,9 @@
 // lighting is a procedural environment (no image file).
 import {
   Box3,
+  BufferGeometry,
   Color,
   DirectionalLight,
-  Mesh,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
@@ -41,11 +41,10 @@ const ZOOM_STEP = 0.85;
 
 function disposeObject(root: Object3D) {
   root.traverse((node) => {
-    if (!(node instanceof Mesh)) {
-      return;
-    }
-    node.geometry.dispose();
-    const materials: Material[] = Array.isArray(node.material) ? node.material : [node.material];
+    // Meshes, and also lines, points and instanced meshes: anything with a geometry.
+    const part = node as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
+    part.geometry?.dispose();
+    const materials: Material[] = ([] as Material[]).concat(part.material ?? []);
     for (const material of materials) {
       for (const value of Object.values(material)) {
         if (value instanceof Texture) {
@@ -59,7 +58,19 @@ function disposeObject(root: Object3D) {
 
 /** Loads the model and draws it into `container`. Rejects when WebGL is unavailable or the model cannot be loaded. */
 export async function startViewer(container: HTMLElement, url: string, options: ViewerOptions): Promise<Viewer> {
-  // Throws when the browser has no WebGL.
+  // No WebGL: fail before the model is fetched. The probe context is released at once.
+  const probe = document.createElement("canvas");
+  const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
+  if (!gl) {
+    throw new Error("WebGL is not available");
+  }
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+
+  // The model is loaded before any WebGL context of ours exists, so a viewer stopped while it loads leaves nothing behind.
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const model: Object3D = (await loader.loadAsync(url)).scene;
+
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(new Color(0xffffff), 0); // transparent: the plate of the figure shows through
   renderer.outputColorSpace = SRGBColorSpace;
@@ -73,25 +84,14 @@ export async function startViewer(container: HTMLElement, url: string, options: 
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
   scene.environment = environment.texture;
   scene.environmentIntensity = 0.6;
   const sun = new DirectionalLight(0xffffff, 1);
   sun.position.set(3, 5, 4);
   scene.add(sun);
-
-  let model: Object3D;
-  try {
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    model = (await loader.loadAsync(url)).scene;
-  } catch (error) {
-    environment.dispose();
-    pmrem.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
-    throw error;
-  }
   scene.add(model);
 
   // Frame the whole model: the camera looks at its centre from a distance that fits its bounding sphere.
@@ -127,13 +127,13 @@ export async function startViewer(container: HTMLElement, url: string, options: 
     spherical.theta += azimuth;
     spherical.phi = Math.min(Math.max(spherical.phi + polar, 0.05), Math.PI - 0.05);
     camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
-    controls.update();
+    controls.update(0);
   };
   const zoom = (factor: number) => {
     const offset = camera.position.clone().sub(controls.target);
     const length = Math.min(Math.max(offset.length() * factor, controls.minDistance), controls.maxDistance);
     camera.position.copy(controls.target).add(offset.setLength(length));
-    controls.update();
+    controls.update(0);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) {
@@ -161,7 +161,7 @@ export async function startViewer(container: HTMLElement, url: string, options: 
           return (zoom(1 / ZOOM_STEP), true);
         case "Home":
           camera.position.copy(home);
-          controls.update();
+          controls.update(0);
           return true;
         default:
           return false;
@@ -188,12 +188,17 @@ export async function startViewer(container: HTMLElement, url: string, options: 
   // Draw only while the viewer is on screen and the tab is visible.
   let visible = true;
   let frame = 0;
+  let last = performance.now();
   const loop = () => {
     frame = requestAnimationFrame(loop);
+    // The slow rotation follows the clock, not the frame rate, and does not jump after a pause.
+    const now = performance.now();
+    const seconds = Math.min((now - last) / 1000, 0.1);
+    last = now;
     if (!visible || document.hidden) {
       return;
     }
-    controls.update();
+    controls.update(seconds);
     renderer.render(scene, camera);
   };
   const intersection = new IntersectionObserver((entries) => {

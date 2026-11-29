@@ -33,6 +33,16 @@ describe("the privacy check for model files (ticket #97)", () => {
       ["extras on a material", { asset: { version: "2.0" }, materials: [{ extras: {} }] }, "materials[0].extras"],
       ["a buffer uri", { asset: { version: "2.0" }, buffers: [{ byteLength: 1, uri: "a.bin" }] }, "buffers[0].uri"],
       ["an image uri", { asset: { version: "2.0" }, images: [{ uri: "wood.png" }] }, "images[0].uri"],
+      [
+        "the XMP extension in the list of extensions",
+        { asset: { version: "2.0" }, extensionsUsed: ["KHR_xmp_json_ld"] },
+        "extensionsUsed",
+      ],
+      [
+        "XMP data on the asset",
+        { asset: { version: "2.0", extensions: { KHR_xmp_json_ld: { packet: 0 } } } },
+        "asset.extensions.KHR_xmp_json_ld",
+      ],
       ["a file name as a name", { asset: { version: "2.0" }, images: [{ name: "wood_albedo.png" }] }, "images[0].name"],
       [
         "a path as a name",
@@ -50,10 +60,10 @@ describe("the privacy check for model files (ticket #97)", () => {
     });
 
     it("tells file-like names from ordinary ones", () => {
-      for (const name of ["Teapot", "Lid", "Material.001", "Cube 2", "v1.2 body"]) {
+      for (const name of ["Teapot", "Lid", "Material.001", "Cube 2", "v1.2 body", "L:Arm"]) {
         expect(isFileLikeName(name)).toBe(false);
       }
-      for (const name of ["a.png", "b.JPG", "scene.blend1", "x/y", "x\\y", "D:model", "model.FBX"]) {
+      for (const name of ["a.png", "b.JPG", "scene.blend1", "x/y", "x\\y", "D:\\work", "model.FBX"]) {
         expect(isFileLikeName(name)).toBe(true);
       }
     });
@@ -85,11 +95,18 @@ describe("the privacy check for model files (ticket #97)", () => {
       put("extras.webp", WEBP);
       put("named.glb", buildGlb({ asset: { version: "2.0" }, images: [{ name: "D:\\work\\wood.png" }] }));
       put("named.webp", WEBP);
+      put("uri.glb", buildGlb({ asset: { version: "2.0" }, buffers: [{ byteLength: 1, uri: "a.bin" }] }));
+      put("uri.webp", WEBP);
       put("exif.glb", buildGlb(CLEAN));
       put("exif.webp", webpWith("EXIF"));
       put("icc.glb", buildGlb(CLEAN));
       put("icc.webp", webpWith("ICCP"));
-      put("broken.glb", Buffer.concat([buildGlb(CLEAN).subarray(0, 20), Buffer.alloc(0)]));
+      // A .glb with the right header and length whose JSON part is not JSON, and one that is cut short.
+      const brokenJson = Buffer.from(buildGlb(CLEAN));
+      brokenJson.write("xx", 20, "latin1");
+      put("broken-json.glb", brokenJson);
+      put("broken-json.webp", WEBP);
+      put("broken.glb", buildGlb(CLEAN).subarray(0, 20));
       ctx = { slug: "my-post", dir, label: "public/blog/my-post/" };
     });
     afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -116,6 +133,11 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(tool.message).toContain('asset.generator names the tool that made the file ("Blender 4.2")');
       expect(tool.message).toContain("npm run glb:clean -- public/blog/my-post/tool.glb");
       expect((await failure("![A model](extras.glb)")).message).toContain("nodes[0].extras");
+      // A uri cannot be cleaned away, so the message sends the author to a new export instead of the command.
+      const uri = await failure("![A model](uri.glb)");
+      expect(uri.message).toContain("buffers[0].uri points to a file outside the .glb");
+      expect(uri.message).toContain("Export the model again with everything inside the .glb");
+      expect(uri.message).not.toContain("glb:clean");
       expect((await failure("![A model](named.glb)")).message).toContain(
         "images[0].name looks like a file name or path",
       );
@@ -125,7 +147,8 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect((await failure("![A model](exif.glb)")).message).toBe(
         'the still picture "exif.webp" has EXIF metadata; export it again without metadata',
       );
-      expect((await failure("![A model](broken.glb)")).message).toMatch(/not a valid \.glb file/);
+      expect((await failure("![A model](broken.glb)")).message).toMatch(/not a valid \.glb file \(version 2\)/);
+      expect((await failure("![A model](broken-json.glb)")).message).toMatch(/its JSON part cannot be read/);
     });
   });
 
@@ -164,6 +187,23 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(chunks).toHaveLength(2);
       expect(buffer.subarray(chunks[1].start, chunks[1].start + 4)).toEqual(bin);
       expect(buffer.length % 4).toBe(0);
+    });
+
+    it("removes the XMP extension, the entries that name it and an extensions object it empties", () => {
+      const withXmp = buildGlb({
+        asset: { version: "2.0", extensions: { KHR_xmp_json_ld: { packet: 0 } } },
+        extensions: { KHR_xmp_json_ld: { packets: [{ "dc:creator": "me" }] }, KHR_materials_unlit: {} },
+        extensionsUsed: ["KHR_xmp_json_ld", "KHR_materials_unlit"],
+      });
+      const { buffer, removed } = cleanGlb(withXmp);
+      const { json } = parseGlb(buffer);
+      expect(removed).toEqual(
+        expect.arrayContaining(["asset.extensions.KHR_xmp_json_ld", "extensions.KHR_xmp_json_ld", "extensionsUsed"]),
+      );
+      expect(json.asset).toEqual({ version: "2.0" }); // the emptied extensions object is gone too
+      expect(json.extensions).toEqual({ KHR_materials_unlit: {} });
+      expect(json.extensionsUsed).toEqual(["KHR_materials_unlit"]);
+      expect(findGlbMetadata(json)).toEqual([]);
     });
 
     it("leaves a clean file as it was, and reports a uri it cannot remove", () => {

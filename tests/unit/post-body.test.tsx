@@ -97,7 +97,10 @@ describe("post body with 3D models (ticket #96)", () => {
     startViewer.mockRejectedValue(new Error("no WebGL"));
     render(<PostBody html={HTML} className="prose" />);
     await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
-    expect(await screen.findByText("The 3D model could not be shown.")).toBeInTheDocument();
+    // The note is shown, and a live region that stays in the page announces it to a screen reader.
+    expect(await screen.findAllByText("The 3D model could not be shown.")).toHaveLength(2); // the note and the live region
+    // Each model figure has its own live region; only the one of the figure that failed has text.
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain("The 3D model could not be shown.");
     expect(screen.getByAltText("First model")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View in 3D: First model" })).toBeInTheDocument(); // can try again
     await click(screen.getByRole("button", { name: "View in 3D: First model" }));

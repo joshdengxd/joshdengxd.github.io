@@ -98,8 +98,9 @@ const IMAGE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // 3D models in posts (PRD-0002, ticket #95). A model is named like a picture, `![alt text](model.glb "Caption")`, and
 // follows the same rules (own paragraph, top level, alt text, a file name only, an exact name in the post's folder). It
 // needs a still picture beside it with the same name and a `.webp` extension (`model.glb` and `model.webp`): the page
-// shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build reads only the
-// 12-byte `.glb` header and the file size; the model's contents are not read here.
+// shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build checks the
+// 12-byte `.glb` header and the file size, then (ticket #97) reads the JSON part for the privacy rule: no metadata about
+// the maker or the maker's files (see scripts/model-files.mjs).
 export const MODEL_FORMAT = "glb";
 export const MODEL_STILL_FORMAT = "webp";
 /** The most a `.glb` file may hold: 5 MiB. */
@@ -143,7 +144,7 @@ function pictureSize(file: string, ctx: ImageContext, line: number, noun: string
   }
 }
 
-/** Checks the 12-byte header and the size of a `.glb` file in the post's folder. */
+/** Checks the header, the size and the metadata of a `.glb` file in the post's folder. */
 function checkModelFile(file: string, ctx: ImageContext, line: number) {
   if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(file)) {
     throw new ImageError(line, `the model "${file}" is not in ${ctx.label}`);
@@ -181,10 +182,13 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
   }
   if (found.length > 0) {
     const list = found.map(({ field, what }) => `${field} ${what}`).join("; ");
-    throw new ImageError(
-      line,
-      `the model "${file}" has metadata that must not be published: ${list}. Remove it with: npm run glb:clean -- ${ctx.label}${file}`,
-    );
+    const onlyUris = found.every(({ field }) => field.endsWith(".uri"));
+    const someUris = found.some(({ field }) => field.endsWith(".uri"));
+    const uriNote = someUris ? " (a uri needs a new export with everything inside the .glb)" : "";
+    const fix = onlyUris
+      ? "Export the model again with everything inside the .glb"
+      : `Remove it with: npm run glb:clean -- ${ctx.label}${file}${uriNote}`;
+    throw new ImageError(line, `the model "${file}" has metadata that must not be published: ${list}. ${fix}`);
   }
 }
 
