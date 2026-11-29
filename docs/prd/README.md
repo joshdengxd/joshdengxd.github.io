@@ -7,3 +7,4 @@ Status: Draft -> Approved -> Done (or Superseded by PRD-NNNN).
 | PRD | Title | Status |
 |---|---|---|
 | [0001](0001-personal-site-v1.md) | Personal site v1 | Approved |
+| [0002](0002-3d-models-in-posts.md) | 3D models in blog posts | Approved |
