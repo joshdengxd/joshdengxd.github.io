@@ -48,6 +48,14 @@ summary: One or two sentences (1-300 characters).
 - Each failure is an `ImageError` and fails `npm run build` with `content/posts/<file>.md: body: line N: <message>`: no alt text, a remote or data URL, a path, `.gltf`, a model or still picture that is not in the folder (or differs in letter case), a file over 5 MiB, a file that is not a valid `.glb`, a model that is not alone in its paragraph or is in a list or quote. Without an image folder (`/design/` sample) models are dropped like pictures.
 - Fixture: `tests/fixtures/post-images/blog-engine-fixture/teapot.glb` and `teapot.webp`, made by `node scripts/make-teapot-fixture.mjs` (a procedural teapot; run it once by hand, the results are committed). The fixture post has two model figures that use them. They never live in `public/`.
 
+## 3D viewer (PRD-0002, ticket #96)
+- A post page with a `figure[data-model]` renders through the client wrapper `app/blog/_components/post-body.tsx` (every other post renders as before). After load it adds an overlay to each figure's plate: a "View in 3D" button over the still picture, and a help slot under the plate. Both are out of the flow, so the plate never changes size.
+- Pressing the button loads `model-viewer.ts` by a dynamic import: all three.js code (bundled, version pinned in `package.json`, nothing from a CDN) is in that lazy chunk, so no page loads it before a press. One viewer runs at a time; starting another stops the first.
+- Controls: drag rotates; the wheel zooms only while the viewer has focus, so scrolling the page over it still works; touch: one finger rotates, two zoom; keys: arrows rotate, plus and minus zoom, Home resets, Escape (or the "Show picture" button) stops it and puts the still picture and the focus back on the start button. The key help is written under the plate.
+- Look: the canvas is transparent over the plate (light in both themes); lighting is three.js's procedural room environment (no file) and one directional light. Slow automatic rotation only without `prefers-reduced-motion`, until the first interaction. Rendering pauses while the viewer is off screen or the tab is hidden.
+- Failure (no WebGL, model cannot load): the still picture stays, the note "The 3D model could not be shown." appears, and the button works again. Models with meshopt compression load; Draco is not supported.
+- Without JavaScript there is no button, only the still picture.
+
 ## Test fixture
 - `tests/fixtures/posts/` holds two test posts (one with code blocks in several languages, one with an unknown and one with no language, and a GFM table; the second sits 30 minutes after midnight UTC for the time-zone tests). They load only when `BLOG_FIXTURES=1`.
 - `npm run e2e` builds with the flag through `scripts/run-e2e.mjs fixture` (which calls `scripts/build-fixture.mjs`, Windows-safe). The default build never reads them; `npm run e2e:default` tests that build.
