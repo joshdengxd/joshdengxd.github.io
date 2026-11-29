@@ -13,6 +13,7 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { unified } from "unified";
 import { NEW_TAB_NOTE } from "../external-links";
 import { SITE_ORIGIN } from "../site";
+import { findGlbMetadata, findWebpMetadata, parseGlb } from "../../scripts/model-files.mjs";
 
 type MdNode = { type: string; children?: MdNode[]; position?: { start: { line: number } } };
 
@@ -171,6 +172,20 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
   if (!valid) {
     throw new ImageError(line, `the model "${file}" is not a valid .glb file (version 2)`);
   }
+  // The privacy rule (ticket #97): nothing about the maker or the maker's files is published.
+  let found: { field: string; what: string }[];
+  try {
+    found = findGlbMetadata(parseGlb(readFileSync(path)).json);
+  } catch {
+    throw new ImageError(line, `the model "${file}" is not a valid .glb file (its JSON part cannot be read)`);
+  }
+  if (found.length > 0) {
+    const list = found.map(({ field, what }) => `${field} ${what}`).join("; ");
+    throw new ImageError(
+      line,
+      `the model "${file}" has metadata that must not be published: ${list}. Remove it with: npm run glb:clean -- ${ctx.label}${file}`,
+    );
+  }
 }
 
 function figureFor(img: HastNode, ctx: ImageContext): HastNode {
@@ -201,6 +216,13 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
     shown = `${src.slice(0, -(MODEL_FORMAT.length + 1))}.${MODEL_STILL_FORMAT}`;
     if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(shown)) {
       throw new ImageError(line, `the model "${src}" needs a still picture "${shown}" in ${ctx.label}`);
+    }
+    const blocks = findWebpMetadata(readFileSync(join(ctx.dir, shown)));
+    if (blocks.length > 0) {
+      throw new ImageError(
+        line,
+        `the still picture "${shown}" has ${blocks.join(" and ")} metadata; export it again without metadata`,
+      );
     }
   }
   const size = pictureSize(shown, ctx, line, model ? "still picture" : "picture");

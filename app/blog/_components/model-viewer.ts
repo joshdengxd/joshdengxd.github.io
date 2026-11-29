@@ -35,6 +35,7 @@ export type ViewerOptions = {
   still: boolean;
 };
 
+const HANDLED_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "_", "Home"];
 const ROTATE_STEP = Math.PI / 12; // 15 degrees per key press
 const ZOOM_STEP = 0.85;
 
@@ -105,7 +106,7 @@ export async function startViewer(container: HTMLElement, url: string, options: 
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(centre);
   controls.enablePan = false;
-  controls.enableDamping = true;
+  controls.enableDamping = false; // no inertia: a stop, a key or Home takes effect at once, with nothing left over
   controls.minDistance = distance * 0.4;
   controls.maxDistance = distance * 3;
   controls.autoRotate = !options.still;
@@ -138,6 +139,10 @@ export async function startViewer(container: HTMLElement, url: string, options: 
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
+    // The slow rotation ends before the key acts, so the key's view is exactly what it says.
+    if (HANDLED_KEYS.includes(event.key)) {
+      stopAutoRotate();
+    }
     const handled = (() => {
       switch (event.key) {
         case "ArrowLeft":
@@ -163,7 +168,6 @@ export async function startViewer(container: HTMLElement, url: string, options: 
       }
     })();
     if (handled) {
-      stopAutoRotate();
       event.preventDefault();
     }
   };

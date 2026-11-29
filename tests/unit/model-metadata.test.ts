@@ -1,0 +1,210 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ImageError, renderMarkdown, type ImageContext } from "@/lib/posts/markdown";
+import { cleanGlb, findGlbMetadata, findWebpMetadata, isFileLikeName, parseGlb } from "@/scripts/model-files.mjs";
+import { buildGlb, WEBP } from "./glb";
+
+const CLEAN = { asset: { version: "2.0" }, nodes: [{ name: "Teapot", mesh: 0 }], meshes: [{ name: "Body" }] };
+
+/** The WebP with one more RIFF chunk (EXIF, XMP or ICCP) after the image data. */
+function webpWith(tag: string): Buffer {
+  const chunk = Buffer.concat([Buffer.from(tag, "latin1"), Buffer.from([4, 0, 0, 0]), Buffer.from("data")]);
+  const all = Buffer.concat([WEBP, chunk]);
+  all.writeUInt32LE(all.length - 8, 4);
+  return all;
+}
+
+describe("the privacy check for model files (ticket #97)", () => {
+  describe("findGlbMetadata", () => {
+    it("passes ordinary names and the minimal asset", () => {
+      expect(findGlbMetadata(CLEAN)).toEqual([]);
+      expect(findGlbMetadata({ asset: { version: "2.0", generator: "" }, nodes: [{ name: "Handle.001" }] })).toEqual(
+        [],
+      );
+    });
+
+    it.each([
+      ["the generator", { asset: { version: "2.0", generator: "Khronos glTF Blender I/O v4.2.1" } }, "asset.generator"],
+      ["the copyright", { asset: { version: "2.0", copyright: "(c) Someone" } }, "asset.copyright"],
+      ["extras on the asset", { asset: { version: "2.0", extras: { author: "x" } } }, "asset.extras"],
+      ["extras on a node", { asset: { version: "2.0" }, nodes: [{ extras: { a: 1 } }] }, "nodes[0].extras"],
+      ["extras on a material", { asset: { version: "2.0" }, materials: [{ extras: {} }] }, "materials[0].extras"],
+      ["a buffer uri", { asset: { version: "2.0" }, buffers: [{ byteLength: 1, uri: "a.bin" }] }, "buffers[0].uri"],
+      ["an image uri", { asset: { version: "2.0" }, images: [{ uri: "wood.png" }] }, "images[0].uri"],
+      ["a file name as a name", { asset: { version: "2.0" }, images: [{ name: "wood_albedo.png" }] }, "images[0].name"],
+      [
+        "a path as a name",
+        { asset: { version: "2.0" }, materials: [{ name: "C:\\Users\\me\\wood" }] },
+        "materials[0].name",
+      ],
+      [
+        "a unix path as a name",
+        { asset: { version: "2.0" }, meshes: [{ name: "/home/me/work/teapot" }] },
+        "meshes[0].name",
+      ],
+      ["a source file as a name", { asset: { version: "2.0" }, scenes: [{ name: "teapot.blend" }] }, "scenes[0].name"],
+    ])("finds %s", (_name, json, field) => {
+      expect(findGlbMetadata(json).map((f: { field: string }) => f.field)).toContain(field);
+    });
+
+    it("tells file-like names from ordinary ones", () => {
+      for (const name of ["Teapot", "Lid", "Material.001", "Cube 2", "v1.2 body"]) {
+        expect(isFileLikeName(name)).toBe(false);
+      }
+      for (const name of ["a.png", "b.JPG", "scene.blend1", "x/y", "x\\y", "D:model", "model.FBX"]) {
+        expect(isFileLikeName(name)).toBe(true);
+      }
+    });
+  });
+
+  describe("findWebpMetadata", () => {
+    it("finds EXIF and XMP and allows a colour profile", () => {
+      expect(findWebpMetadata(WEBP)).toEqual([]);
+      expect(findWebpMetadata(webpWith("EXIF"))).toEqual(["EXIF"]);
+      expect(findWebpMetadata(webpWith("XMP "))).toEqual(["XMP"]);
+      expect(findWebpMetadata(webpWith("ICCP"))).toEqual([]);
+      expect(findWebpMetadata(Buffer.from("not a webp at all"))).toEqual([]);
+    });
+  });
+
+  describe("in a post", () => {
+    let root: string;
+    let ctx: ImageContext;
+    beforeAll(() => {
+      root = mkdtempSync(join(tmpdir(), "model-privacy-"));
+      const dir = join(root, "public", "blog", "my-post");
+      mkdirSync(dir, { recursive: true });
+      const put = (name: string, data: Buffer) => writeFileSync(join(dir, name), data);
+      put("ok.glb", buildGlb(CLEAN));
+      put("ok.webp", WEBP);
+      put("tool.glb", buildGlb({ asset: { version: "2.0", generator: "Blender 4.2" } }));
+      put("tool.webp", WEBP);
+      put("extras.glb", buildGlb({ asset: { version: "2.0" }, nodes: [{ extras: { a: 1 } }] }));
+      put("extras.webp", WEBP);
+      put("named.glb", buildGlb({ asset: { version: "2.0" }, images: [{ name: "D:\\work\\wood.png" }] }));
+      put("named.webp", WEBP);
+      put("exif.glb", buildGlb(CLEAN));
+      put("exif.webp", webpWith("EXIF"));
+      put("icc.glb", buildGlb(CLEAN));
+      put("icc.webp", webpWith("ICCP"));
+      put("broken.glb", Buffer.concat([buildGlb(CLEAN).subarray(0, 20), Buffer.alloc(0)]));
+      ctx = { slug: "my-post", dir, label: "public/blog/my-post/" };
+    });
+    afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+    const failure = async (markdown: string) => {
+      try {
+        await renderMarkdown(markdown, ctx);
+      } catch (error) {
+        return error as ImageError;
+      }
+      throw new Error("expected the model to fail");
+    };
+
+    it("builds a model without metadata, and a still picture with only a colour profile", async () => {
+      expect(await renderMarkdown("![A model](ok.glb)", ctx)).toContain('data-model="/blog/my-post/ok.glb"');
+      expect(await renderMarkdown("![A model](icc.glb)", ctx)).toContain("<figure");
+    });
+
+    it("fails with the field, why and the command that cleans it", async () => {
+      const tool = await failure("![A model](tool.glb)");
+      expect(tool).toBeInstanceOf(ImageError);
+      expect(tool.line).toBe(1);
+      expect(tool.message).toContain('the model "tool.glb" has metadata that must not be published');
+      expect(tool.message).toContain('asset.generator names the tool that made the file ("Blender 4.2")');
+      expect(tool.message).toContain("npm run glb:clean -- public/blog/my-post/tool.glb");
+      expect((await failure("![A model](extras.glb)")).message).toContain("nodes[0].extras");
+      expect((await failure("![A model](named.glb)")).message).toContain(
+        "images[0].name looks like a file name or path",
+      );
+    });
+
+    it("fails for a still picture with EXIF, and for a .glb whose JSON cannot be read", async () => {
+      expect((await failure("![A model](exif.glb)")).message).toBe(
+        'the still picture "exif.webp" has EXIF metadata; export it again without metadata',
+      );
+      expect((await failure("![A model](broken.glb)")).message).toMatch(/not a valid \.glb file/);
+    });
+  });
+
+  describe("glb:clean", () => {
+    const dirty = {
+      asset: { version: "2.0", generator: "Khronos glTF Blender I/O", copyright: "Me", extras: { a: 1 } },
+      scene: 0,
+      scenes: [{ nodes: [0], name: "Scene", extras: { k: "v" } }],
+      nodes: [{ mesh: 0, name: "Teapot", extras: {} }],
+      meshes: [{ name: "Body", primitives: [] }],
+      images: [{ name: "wood.png", bufferView: 0, mimeType: "image/png" }],
+      buffers: [{ byteLength: 4 }],
+    };
+    const bin = Buffer.from([1, 2, 3, 4]);
+
+    it("removes the fields, keeps everything else and the binary part, and the result passes the check", () => {
+      const original = buildGlb(dirty, bin);
+      const { buffer, removed, kept } = cleanGlb(original);
+      expect(kept).toEqual([]);
+      expect(removed).toEqual(
+        expect.arrayContaining([
+          "asset.generator",
+          "asset.copyright",
+          "asset.extras",
+          "scenes[0].extras",
+          "nodes[0].extras",
+          "images[0].name",
+        ]),
+      );
+      const { json, chunks } = parseGlb(buffer);
+      expect(findGlbMetadata(json)).toEqual([]);
+      expect(json.asset).toEqual({ version: "2.0" });
+      expect(json.nodes).toEqual([{ mesh: 0, name: "Teapot" }]);
+      expect(json.meshes).toEqual(dirty.meshes);
+      expect(json.images).toEqual([{ bufferView: 0, mimeType: "image/png" }]);
+      expect(chunks).toHaveLength(2);
+      expect(buffer.subarray(chunks[1].start, chunks[1].start + 4)).toEqual(bin);
+      expect(buffer.length % 4).toBe(0);
+    });
+
+    it("leaves a clean file as it was, and reports a uri it cannot remove", () => {
+      const clean = buildGlb(CLEAN);
+      expect(cleanGlb(clean).removed).toEqual([]);
+      expect(
+        cleanGlb(buildGlb({ asset: { version: "2.0" }, buffers: [{ byteLength: 1, uri: "a.bin" }] })).kept,
+      ).toEqual(["buffers[0].uri"]);
+    });
+
+    describe("the command", () => {
+      let dir: string;
+      beforeAll(() => {
+        dir = mkdtempSync(join(tmpdir(), "glb-clean-"));
+      });
+      afterAll(() => rmSync(dir, { recursive: true, force: true }));
+      const run = (...args: string[]) =>
+        spawnSync(process.execPath, [join(process.cwd(), "scripts", "clean-glb.mjs"), ...args], { encoding: "utf8" });
+
+      it("rewrites only the file it is given, in place", () => {
+        const target = join(dir, "dirty.glb");
+        const other = join(dir, "other.glb");
+        writeFileSync(target, buildGlb(dirty, bin));
+        writeFileSync(other, buildGlb(dirty, bin));
+        const result = run(target);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain("removed asset.generator");
+        expect(findGlbMetadata(parseGlb(readFileSync(target)).json)).toEqual([]);
+        expect(readFileSync(other).equals(buildGlb(dirty, bin))).toBe(true);
+        expect(run(target).stdout).toContain("nothing to remove");
+      });
+
+      it("refuses a wrong argument and a file that is not a .glb", () => {
+        expect(run().status).toBe(1);
+        expect(run(join(dir, "x.gltf")).status).toBe(1);
+        const bad = join(dir, "bad.glb");
+        writeFileSync(bad, "nope");
+        const result = run(bad);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("not a .glb file");
+      });
+    });
+  });
+});
