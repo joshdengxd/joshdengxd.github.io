@@ -252,6 +252,38 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(findGlbMetadata(json)).toEqual([]);
     });
 
+    it.each(["EXT_meshopt_compression", "KHR_meshopt_compression"])("relocates unmarked %s fallback views", (key) => {
+      // Attribute stream v0: header, twelve zero-delta groups and a zero baseline.
+      const encoded = Buffer.concat([Buffer.from([0xa0]), Buffer.alloc(12 + 32)]);
+      const compressed = { buffer: 1, byteLength: encoded.length, byteStride: 12, count: 3, mode: "ATTRIBUTES" };
+      const placeholder = { byteLength: 40 };
+      const fallback = { buffer: 2, byteOffset: 4, byteLength: 36, extensions: { [key]: compressed } };
+      const input = {
+        asset: { version: "2.0" },
+        extensionsUsed: [key],
+        extensionsRequired: [key],
+        buffers: [
+          { byteLength: bin.length },
+          { byteLength: encoded.length, uri: `data:application/octet-stream;base64,${encoded.toString("base64")}` },
+          placeholder,
+        ],
+        bufferViews: [{ buffer: 0, byteLength: bin.length }, fallback],
+      };
+      const { buffer } = cleanGlb(buildGlb(input, bin));
+      const { json, chunks } = parseGlb(buffer);
+      expect(json.buffers).toEqual([{ byteLength: 52 }, placeholder]);
+      expect(json.bufferViews).toEqual([
+        input.bufferViews[0],
+        { ...fallback, buffer: 1, extensions: { [key]: { ...compressed, buffer: 0, byteOffset: bin.length } } },
+      ]);
+      const start = chunks[1].start + bin.length;
+      expect(buffer.subarray(start, start + encoded.length)).toEqual(encoded);
+
+      expect(() => cleanGlb(buildGlb({ ...input, extensionsRequired: [] }, bin))).toThrow("missing buffer resource");
+      const shared = { ...input, bufferViews: [...input.bufferViews, { buffer: 2, byteLength: 4 }] };
+      expect(() => cleanGlb(buildGlb(shared, bin))).toThrow("missing buffer resource");
+    });
+
     describe("the command", () => {
       let dir: string;
       beforeAll(() => {

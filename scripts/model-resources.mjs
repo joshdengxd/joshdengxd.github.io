@@ -1,6 +1,28 @@
 // Embed glTF resources in one aligned GLB BIN chunk. Existing bufferView indices stay stable.
 export const BIN_CHUNK = 0x004e4942;
 
+const meshoptExtensions = ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+
+function implicitFallbacks(views, required) {
+  const placeholders = new Set();
+  const needsBytes = new Set();
+  for (const view of views) {
+    const key = meshoptExtensions.find((name) => view.extensions?.[name]);
+    if (key) {
+      needsBytes.add(view.extensions[key].buffer);
+    }
+    if (key && required.includes(key)) {
+      placeholders.add(view.buffer);
+    } else {
+      needsBytes.add(view.buffer);
+    }
+  }
+  for (const index of needsBytes) {
+    placeholders.delete(index);
+  }
+  return placeholders;
+}
+
 function resource(uri, readLocal) {
   if (typeof uri !== "string" || !uri) {
     throw new Error("empty resource URI");
@@ -67,6 +89,8 @@ export function embedResources(json, original, chunks, readLocal, removed) {
   }
 
   const binary = chunks.find((chunk) => chunk.type === BIN_CHUNK);
+  const views = json.bufferViews ?? [];
+  const placeholders = implicitFallbacks(views, json.extensionsRequired ?? []);
   const fallbackBuffers = [];
   const locations = buffers.map((buffer, index) => {
     let bytes;
@@ -77,10 +101,7 @@ export function embedResources(json, original, chunks, readLocal, removed) {
       bytes = original.subarray(binary.start, binary.end);
     } else {
       // Meshopt may use a URI-less fallback buffer without any backing bytes.
-      if (
-        !buffer.extensions?.EXT_meshopt_compression?.fallback &&
-        !buffer.extensions?.KHR_meshopt_compression?.fallback
-      ) {
+      if (!placeholders.has(index) && !meshoptExtensions.some((key) => buffer.extensions?.[key]?.fallback)) {
         throw new Error("missing buffer resource");
       }
       fallbackBuffers.push(buffer);
@@ -101,10 +122,9 @@ export function embedResources(json, original, chunks, readLocal, removed) {
       view.byteOffset = location.byteOffset + (view.byteOffset ?? 0);
     }
   }
-  const views = json.bufferViews ?? [];
   for (const view of views) {
     relocate(view);
-    for (const key of ["EXT_meshopt_compression", "KHR_meshopt_compression"]) {
+    for (const key of meshoptExtensions) {
       if (view.extensions?.[key]) {
         relocate(view.extensions[key]);
       }
