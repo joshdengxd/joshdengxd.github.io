@@ -22,4 +22,8 @@ export function PostDate({ iso }: { iso: string }) {
 }
 
 // Use the blog's existing client entry so a post without a model requests no additional script.
-export const ModelPostBody = lazy(async () => ({ default: (await import("./post-body")).PostBody }));
+const LazyPostBody = lazy(async () => ({ default: (await import("./post-body")).PostBody }));
+
+export function ModelPostBody(props: { html: string; className: string }) {
+  return <LazyPostBody {...props} />;
+}
