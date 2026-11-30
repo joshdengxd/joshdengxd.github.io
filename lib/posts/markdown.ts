@@ -135,6 +135,10 @@ function pictureSize(
   }
   try {
     const data = readFileSync(join(ctx.dir, file));
+    const { width: w, height: h, orientation, type } = imageSize(data);
+    if (modelStill && type !== "webp") {
+      throw new ImageError(line, `the still picture "${file}" must be exported as WebP without metadata`);
+    }
     const blocks = modelStill ? findWebpMetadata(data) : [];
     if (blocks.length) {
       throw new ImageError(
@@ -142,7 +146,6 @@ function pictureSize(
         `the still picture "${file}" has ${blocks.join(" and ")} metadata; export it again without metadata`,
       );
     }
-    const { width: w, height: h, orientation } = imageSize(data);
     // A JPEG whose EXIF orientation is 5-8 is shown turned a quarter: the box is the other way round.
     const [width, height] = orientation !== undefined && orientation >= 5 ? [h, w] : [w, h];
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {

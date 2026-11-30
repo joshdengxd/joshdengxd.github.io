@@ -119,6 +119,8 @@ describe("the privacy check for model files (ticket #97)", () => {
       put("xmp.webp", webpWith("XMP "));
       put("exif.glb", buildGlb(CLEAN));
       put("exif.webp", webpWith("EXIF"));
+      put("renamed.glb", buildGlb(CLEAN));
+      put("renamed.webp", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"></svg>'));
       put("icc.glb", buildGlb(CLEAN));
       put("icc.webp", webpWith("ICCP"));
       // A .glb with the right header and length whose JSON part is not JSON, and one that is cut short.
@@ -163,6 +165,12 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect((await failure("![A model](named.glb)")).message).toContain(
         "images[0].name looks like a file name or path",
       );
+    });
+
+    it("rejects a readable image renamed to .webp as a model still", async () => {
+      const error = await failure("Intro\n\n![A model](renamed.glb)");
+      expect(error.line).toBe(3);
+      expect(error.message).toBe('the still picture "renamed.webp" must be exported as WebP without metadata');
     });
 
     it("fails for a still picture with EXIF, and for a .glb whose JSON cannot be read", async () => {
