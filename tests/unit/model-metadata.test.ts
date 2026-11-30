@@ -211,6 +211,14 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(buffer.length % 4).toBe(0);
     });
 
+    it.each(["Albedo.ktx2", "Backdrop.AVIF", "Geometry.bin"])("rejects and cleans the resource name %s", (name) => {
+      const json = { ...CLEAN, nodes: [{ name, mesh: 0 }] };
+      expect(findGlbMetadata(json).map((entry) => entry.field)).toEqual(["nodes[0].name"]);
+      const { buffer, removed } = cleanGlb(buildGlb(json));
+      expect(removed).toEqual(["nodes[0].name"]);
+      expect(parseGlb(buffer).json).toEqual({ ...json, nodes: [{ mesh: 0 }] });
+    });
+
     it("removes the XMP extension, the entries that name it and an extensions object it empties", () => {
       const withXmp = buildGlb({
         asset: { version: "2.0", extensions: { KHR_xmp_json_ld: { packet: 0 } } },
