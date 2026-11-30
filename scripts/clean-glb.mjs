@@ -27,7 +27,8 @@ function localReader(root) {
     const segments = name.split("/");
     if (
       isAbsolute(name) ||
-      /[:\\?#\u0000-\u001f]/.test(name) ||
+      /[?#]/.test(uri) ||
+      /[:\\\u0000-\u001f]/.test(name) ||
       segments.some(
         (part) =>
           part === ".." ||

@@ -219,16 +219,21 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(buffer.length % 4).toBe(0);
     });
 
-    it.each(["Albedo.ktx2", "Backdrop.AVIF", "Geometry.bin", "Author-Source.SVG", "Author-Source.usdc"])(
-      "rejects and cleans the resource name %s",
-      (name) => {
-        const json = { ...CLEAN, nodes: [{ name, mesh: 0 }] };
-        expect(findGlbMetadata(json).map((entry) => entry.field)).toEqual(["nodes[0].name"]);
-        const { buffer, removed } = cleanGlb(buildGlb(json));
-        expect(removed).toEqual(["nodes[0].name"]);
-        expect(parseGlb(buffer).json).toEqual({ ...json, nodes: [{ mesh: 0 }] });
-      },
-    );
+    it.each([
+      "Albedo.ktx2",
+      "Backdrop.AVIF",
+      "Geometry.bin",
+      "Geometry.glbin",
+      "Geometry.GLBUF",
+      "Author-Source.SVG",
+      "Author-Source.usdc",
+    ])("rejects and cleans the resource name %s", (name) => {
+      const json = { ...CLEAN, nodes: [{ name, mesh: 0 }] };
+      expect(findGlbMetadata(json).map((entry) => entry.field)).toEqual(["nodes[0].name"]);
+      const { buffer, removed } = cleanGlb(buildGlb(json));
+      expect(removed).toEqual(["nodes[0].name"]);
+      expect(parseGlb(buffer).json).toEqual({ ...json, nodes: [{ mesh: 0 }] });
+    });
 
     it("removes the XMP extension, the entries that name it and an extensions object it empties", () => {
       const withXmp = buildGlb({
@@ -315,15 +320,28 @@ describe("the privacy check for model files (ticket #97)", () => {
           await renderMarkdown("![Mixed](mixed.glb)", { slug: "test", dir, label: "public/blog/test/" }),
         ).toContain("<figure");
       });
-      it("embeds a local image without a filename extension into an image-only GLB", () => {
+      it.each([
+        ["texture", "./texture"],
+        ["tile#1.webp", "tile%231.webp"],
+      ])("embeds the local image %s into an image-only GLB", (filename, uri) => {
         const target = join(dir, "texture.glb");
-        writeFileSync(join(dir, "texture"), WEBP);
-        writeFileSync(target, buildGlb({ asset: { version: "2.0" }, images: [{ uri: "./texture" }] }));
+        writeFileSync(join(dir, filename), WEBP);
+        writeFileSync(target, buildGlb({ asset: { version: "2.0" }, images: [{ uri }] }));
         expect(run(target).status).toBe(0);
         const data = readFileSync(target);
         const { json, chunks } = parseGlb(data);
         expect(json.images).toEqual([{ mimeType: "image/webp", bufferView: 0 }]);
         expect(data.subarray(chunks[1].start, chunks[1].start + WEBP.length)).toEqual(WEBP);
+      });
+
+      it("rejects a literal URI fragment even when a matching file exists", () => {
+        const target = join(dir, "fragment.glb");
+        const uri = "tile#fragment.webp";
+        writeFileSync(join(dir, uri), WEBP);
+        const original = buildGlb({ asset: { version: "2.0" }, images: [{ uri }] });
+        writeFileSync(target, original);
+        expect(run(target).status).toBe(1);
+        expect(readFileSync(target)).toEqual(original);
       });
 
       it.each([
