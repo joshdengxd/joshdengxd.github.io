@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { lazy, useSyncExternalStore } from "react";
 import { formatLocalDate, formatUtcDate } from "@/lib/posts/dates";
 
 const subscribe = () => () => {
@@ -20,3 +20,6 @@ export function PostDate({ iso }: { iso: string }) {
   );
   return <time dateTime={iso}>{inBrowser ? formatLocalDate(iso) : formatUtcDate(iso)}</time>;
 }
+
+// Use the blog's existing client entry so a post without a model requests no additional script.
+export const ModelPostBody = lazy(async () => ({ default: (await import("./post-body")).PostBody }));

@@ -38,7 +38,10 @@ beforeEach(() => {
     vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.querySelectorAll("canvas").forEach((canvas) => canvas.remove()); // a test may add one to the body
+});
 
 describe("post body with 3D models (ticket #96)", () => {
   it("adds a View in 3D button to each model figure only, and loads no viewer code yet", async () => {
@@ -58,7 +61,7 @@ describe("post body with 3D models (ticket #96)", () => {
     await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
     await waitFor(() => expect(startViewer).toHaveBeenCalledTimes(1));
     expect(startViewer.mock.calls[0][1]).toBe("/blog/p/one.glb");
-    expect(startViewer.mock.calls[0][2]).toEqual({ still: true });
+    expect(startViewer.mock.calls[0][2]).toMatchObject({ still: true });
     expect(await screen.findByRole("button", { name: "Show picture" })).toBeInTheDocument();
     expect(screen.getByText(/Drag to rotate/)).toBeInTheDocument();
   });
@@ -97,11 +100,121 @@ describe("post body with 3D models (ticket #96)", () => {
     startViewer.mockRejectedValue(new Error("no WebGL"));
     render(<PostBody html={HTML} className="prose" />);
     await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
-    expect(await screen.findByText("The 3D model could not be shown.")).toBeInTheDocument();
+    // The note is shown, and a live region that stays in the page announces it to a screen reader.
+    expect(await screen.findAllByText("The 3D model could not be shown.")).toHaveLength(2); // the note and the live region
+    // Each model figure has its own live region; only the one of the figure that failed has text.
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain("The 3D model could not be shown.");
     expect(screen.getByAltText("First model")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View in 3D: First model" })).toBeInTheDocument(); // can try again
     await click(screen.getByRole("button", { name: "View in 3D: First model" }));
     await waitFor(() => expect(startViewer).toHaveBeenCalledTimes(2));
+  });
+
+  it("moves focus to Show picture when the viewer starts, and into the viewer when it is ready", async () => {
+    let resolve!: (viewer: ReturnType<typeof fakeViewer>) => void;
+    startViewer.mockImplementation(() => new Promise((done) => (resolve = done)));
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    const stop = await screen.findByRole("button", { name: "Show picture" });
+    await waitFor(() => expect(stop).toHaveFocus());
+    await act(async () => {
+      const viewer = fakeViewer();
+      document.body.appendChild(viewer.canvas);
+      resolve(viewer);
+    });
+    await waitFor(() => expect(document.querySelector("canvas")).toHaveFocus());
+  });
+
+  it("keeps the focus on the viewer you started last, also when its figure comes before the running one", async () => {
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: Second model" }));
+    await waitFor(() => expect(document.querySelector("canvas")).toHaveFocus());
+    await click(screen.getByRole("button", { name: "View in 3D: First model" }));
+    await waitFor(() => expect(dispose).toHaveBeenCalledTimes(1)); // the second one stopped
+    await waitFor(() => expect(document.querySelectorAll("canvas")).toHaveLength(1));
+    // The stopped figure must not take the focus back from the one that just started.
+    await waitFor(() => expect(document.querySelector("canvas")).toHaveFocus());
+    expect(screen.getByRole("button", { name: "View in 3D: Second model" })).not.toHaveFocus();
+  });
+
+  it("does not take the focus back when the reader has moved on while the viewer stopped", async () => {
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    const stop = await screen.findByRole("button", { name: "Show picture" });
+    const elsewhere = document.createElement("button");
+    document.body.appendChild(elsewhere);
+    try {
+      elsewhere.focus();
+      await click(stop);
+      await screen.findByRole("button", { name: "View in 3D: First model" });
+      expect(elsewhere).toHaveFocus();
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it("cancels a load that is still running: Show picture aborts it and the late viewer is disposed", async () => {
+    let resolve!: (viewer: ReturnType<typeof fakeViewer>) => void;
+    startViewer.mockImplementation(() => new Promise((done) => (resolve = done)));
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain("Loading 3D model");
+    await click(await screen.findByRole("button", { name: "Show picture" }));
+    expect(startViewer.mock.calls[0][2].signal.aborted).toBe(true);
+    expect(dispose).not.toHaveBeenCalled(); // nothing was built yet
+    await act(async () => {
+      resolve(fakeViewer()); // the load finishes after the cancel
+    });
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("canvas")).toBeNull();
+    expect(screen.getByRole("button", { name: "View in 3D: First model" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading 3D model…")).toBeNull();
+    expect(screen.queryAllByText("The 3D model could not be shown.")).toHaveLength(0); // a cancel is not a failure
+  });
+
+  it("starting again before the cancelled load ends keeps only the new viewer", async () => {
+    const resolvers: ((viewer: ReturnType<typeof fakeViewer>) => void)[] = [];
+    startViewer.mockImplementation(
+      (container: HTMLElement) =>
+        new Promise((done) => {
+          resolvers.push((viewer) => {
+            container.appendChild(viewer.canvas);
+            done(viewer);
+          });
+        }),
+    );
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    await click(await screen.findByRole("button", { name: "Show picture" }));
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    const first = fakeViewer();
+    const second = fakeViewer();
+    await act(async () => {
+      resolvers[0](first); // the old load ends late
+      resolvers[1](second);
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Show picture" })).toBeInTheDocument());
+    expect(dispose).toHaveBeenCalledTimes(1); // only the first, the cancelled one
+    expect(document.querySelectorAll("canvas")).toHaveLength(1);
+  });
+
+  it("clears an old failure note when another figure starts", async () => {
+    startViewer.mockRejectedValueOnce(new Error("no WebGL"));
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    expect(await screen.findAllByText("The 3D model could not be shown.")).toHaveLength(2);
+    await click(screen.getByRole("button", { name: "View in 3D: Second model" }));
+    await screen.findByRole("button", { name: "Show picture" });
+    expect(screen.queryAllByText("The 3D model could not be shown.")).toHaveLength(0);
+  });
+
+  it("ignores a figure whose model address is not in /blog/", async () => {
+    const foreign =
+      '<figure data-model="https://example.com/x.glb"><div><img src="/a.webp" alt="Foreign"></div></figure>';
+    render(<PostBody html={`${foreign}${figure("one", "First model")}`} className="prose" />);
+    await screen.findByRole("button", { name: "View in 3D: First model" });
+    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
   it("leaves a post without models alone", () => {

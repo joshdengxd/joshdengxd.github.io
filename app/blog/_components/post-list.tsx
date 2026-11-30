@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Post } from "@/lib/posts/loader";
 import styles from "../blog.module.css";
-import { PostDate } from "./post-date";
+import { PostDate } from "./post-client";
 import { TagLinks } from "./tag-links";
 
 /** Posts as given (the caller sorts, newest first), or the empty state when there are none. */

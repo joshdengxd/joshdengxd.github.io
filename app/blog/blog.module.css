@@ -188,15 +188,41 @@
    the client wrapper adds an overlay to the plate (a button, and the viewer once started) and a help slot under it. The
    overlay is out of the flow, so the plate never changes size. The plate is light in both themes, so the buttons carry
    their own surface (panel) and the focus ring has a dark and a light part to show on it in both. */
-.prose figure[data-model] > div {
-  position: relative;
+.prose figure[data-model] > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
 }
 
-.modelOverlay,
+.prose figure[data-model] img,
+.modelOverlay {
+  grid-area: 1 / 1;
+}
+
+.modelOverlay {
+  position: relative;
+  max-width: 100%;
+  pointer-events: none;
+}
+
 .modelHolder {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+/* Reserve the controls' wrapped height before hydration. The active help or error shares this grid cell. */
+@media (scripting: enabled) {
+  .prose figure[data-model]::after {
+    content: var(--model-help);
+    visibility: hidden;
+    grid-area: 2 / 1;
+    font-size: var(--step-small);
+  }
+
+  .prose figure[data-model] figcaption {
+    grid-row: 3;
+  }
 }
 
 .modelHolder[data-ready="true"] {
@@ -249,7 +275,11 @@
 
 /* More specific than `.prose figure > div`, the plate rule, which would otherwise style this slot as a second plate. */
 .prose figure > .modelHelpSlot {
-  display: contents;
+  display: block;
+  position: relative;
+  grid-area: 2 / 1;
+  padding: 0;
+  background: transparent;
 }
 
 .modelHelp {
