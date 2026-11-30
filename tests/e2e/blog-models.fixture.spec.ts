@@ -11,6 +11,9 @@ const STILL = "/blog/blog-engine-fixture/teapot.webp";
 const CAPTION = "Figure 2: a procedural teapot, the test model.";
 const START = /^View in 3D/;
 
+// Software WebGL can take several seconds to compile the environment before the canvas is attached.
+const viewerExpect = expect.configure({ timeout: 15_000 });
+
 const models = (page: Page) => page.locator("figure[data-model]");
 const plateOf = (figure: Locator) => figure.locator("> div:first-child");
 
@@ -65,14 +68,20 @@ test("the model file is served from the post's folder", async ({ request }) => {
 test("pressing View in 3D shows the model in the picture's place, and the keyboard turns it", async ({ page }) => {
   const problems = watch(page);
   page.on("requestfailed", (request) => problems.push(request.url()));
-  await page.goto(POST);
+  const requested: string[] = [];
+  page.on("request", (request) => request.url().endsWith(".js") && requested.push(request.url()));
+  await page.goto(POST, { waitUntil: "networkidle" });
+  const [chunk] = viewerChunks();
+  const viewerRequests = () => requested.filter((url) => new URL(url).pathname.endsWith(`/${chunk.name}`));
+  expect(viewerRequests()).toHaveLength(0);
   const first = models(page).first();
   await first.scrollIntoViewIfNeeded();
   const before = await first.boundingBox();
   const plateBefore = await plateOf(first).boundingBox();
   await first.getByRole("button", { name: START }).click();
   const canvas = first.locator("canvas");
-  await expect(canvas).toBeVisible();
+  await viewerExpect(canvas).toBeVisible();
+  expect(viewerRequests()).toHaveLength(1);
   await expect(canvas).toBeFocused();
   await expect(canvas).toHaveAttribute("aria-label", /^3D model: A blue teapot/);
   expect(await plateOf(first).boundingBox()).toEqual(plateBefore);
@@ -101,16 +110,16 @@ test("Escape and Show picture put the picture and the focus back; a second viewe
   const [first, second] = [models(page).nth(0), models(page).nth(1)];
   await first.scrollIntoViewIfNeeded();
   await first.getByRole("button", { name: START }).click();
-  await expect(first.locator("canvas")).toBeVisible();
+  await viewerExpect(first.locator("canvas")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(first.getByRole("button", { name: START })).toBeFocused();
 
   await first.getByRole("button", { name: START }).click();
-  await expect(first.locator("canvas")).toBeVisible();
+  await viewerExpect(first.locator("canvas")).toBeVisible();
   await second.scrollIntoViewIfNeeded();
   await second.getByRole("button", { name: START }).click();
-  await expect(second.locator("canvas")).toBeVisible();
+  await viewerExpect(second.locator("canvas")).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(1); // the first one stopped
   await expect(first.getByRole("button", { name: START })).toBeVisible();
   await second.getByRole("button", { name: "Show picture" }).click();
@@ -125,7 +134,7 @@ test("the model turns slowly by itself, unless the reader prefers reduced motion
     await figure.scrollIntoViewIfNeeded();
     await figure.getByRole("button", { name: START }).click();
     const canvas = figure.locator("canvas");
-    await expect(canvas).toBeVisible();
+    await viewerExpect(canvas).toBeVisible();
     await page.waitForTimeout(500);
     const before = await canvas.screenshot();
     await page.waitForTimeout(1500);
@@ -150,7 +159,7 @@ test("when the model cannot load or WebGL is missing, the picture stays with a n
   await expect(page.locator("canvas")).toHaveCount(0);
   await page.unroute("**/teapot.glb");
   await first.getByRole("button", { name: START }).click();
-  await expect(first.locator("canvas")).toBeVisible(); // the retry works once the file is reachable
+  await viewerExpect(first.locator("canvas")).toBeVisible(); // the retry works once the file is reachable
   await expect(note).toHaveCount(0);
 
   await page.addInitScript(() => {
@@ -183,18 +192,4 @@ test("Show picture cancels a load in progress, takes the focus meanwhile, and le
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(page.locator("p").filter({ hasText: "The 3D model could not be shown." })).toHaveCount(0);
   await expect(first.locator("img")).toBeVisible();
-});
-
-test("the viewer chunk is requested on the first press and not before", async ({ page }) => {
-  const requested: string[] = [];
-  page.on("request", (request) => request.url().endsWith(".js") && requested.push(request.url()));
-  await page.goto(POST, { waitUntil: "networkidle" });
-  const [chunk] = viewerChunks();
-  const viewerRequests = () => requested.filter((url) => new URL(url).pathname.endsWith(`/${chunk.name}`));
-  expect(viewerRequests()).toHaveLength(0);
-  const first = models(page).first();
-  await first.scrollIntoViewIfNeeded();
-  await first.getByRole("button", { name: START }).click();
-  await expect(first.locator("canvas")).toBeVisible();
-  expect(viewerRequests()).toHaveLength(1);
 });

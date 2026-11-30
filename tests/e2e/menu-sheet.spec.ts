@@ -4,6 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 // requests are delayed, like a slow phone connection, so a navigation arrives long after the tap.
 const DELAY = 2500;
 
+// Each case has an isolated page. Share long navigation and disclosure waits across workers.
+test.describe.configure({ mode: "parallel" });
+
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const menuButton = (page: Page) => page.locator("button[aria-controls]");
