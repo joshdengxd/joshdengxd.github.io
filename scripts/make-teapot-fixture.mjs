@@ -87,7 +87,7 @@ function sphere(mesh, center, radius) {
   const profile = [];
   for (let i = 0; i <= 12; i++) {
     const t = (i / 12) * Math.PI;
-    profile.push([Math.sin(t) * radius, center[1] + Math.cos(t) * radius]);
+    profile.push([Math.sin(t) * radius, center[1] - Math.cos(t) * radius]);
   }
   lathe(mesh, profile, 24);
 }

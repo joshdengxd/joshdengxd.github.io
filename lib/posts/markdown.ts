@@ -1,5 +1,5 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
 import { imageSize } from "image-size";
 import rehypeSanitize, { defaultSchema, type Options } from "rehype-sanitize";
@@ -201,11 +201,11 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
   if (!IMAGE_FILE_NAME.test(src)) {
     throw new ImageError(line, `the ${noun} "${src}" must be only a file name in ${ctx.label}, not a URL or a path`);
   }
-  const extension = src.slice(src.lastIndexOf(".") + 1).toLowerCase();
+  const extension = extname(src).slice(1).toLowerCase();
   if (extension === "gltf") {
     throw new ImageError(line, `the model "${src}" must be a .${MODEL_FORMAT} file; .gltf is not accepted`);
   }
-  if (!model && (!src.includes(".") || !(IMAGE_FORMATS as readonly string[]).includes(extension))) {
+  if (!model && !(IMAGE_FORMATS as readonly string[]).includes(extension)) {
     throw new ImageError(line, `the picture "${src}" must be ${IMAGE_FORMATS.join(", ")}`);
   }
   // A model shows its still picture: the same name with the .webp extension.
