@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPosts } from "@/lib/posts/loader";
 import { blogMetadata, hiddenMetadata } from "../_components/metadata";
-import { PostDate } from "../_components/post-date";
+import { ModelPostBody, PostDate } from "../_components/post-client";
 import { TagLinks } from "../_components/tag-links";
 import styles from "../blog.module.css";
 
@@ -32,6 +32,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   if (!post) {
     notFound();
   }
+  // Only a post with a model uses the client wrapper that adds the 3D viewer; every other post renders as before.
+  const hasModels = post.html.includes("<figure data-model=");
   return (
     <article className={styles.page}>
       <header className={styles.postHeader}>
@@ -43,7 +45,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <TagLinks tags={post.tags} />
         </div>
       </header>
-      <div className={styles.prose} dangerouslySetInnerHTML={{ __html: post.html }} />
+      {hasModels ? (
+        <ModelPostBody html={post.html} className={styles.prose} />
+      ) : (
+        <div className={styles.prose} dangerouslySetInnerHTML={{ __html: post.html }} />
+      )}
     </article>
   );
 }

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { PostDate } from "@/app/blog/_components/post-date";
+import { PostDate } from "@/app/blog/_components/post-client";
 import { PostList } from "@/app/blog/_components/post-list";
 import BlogPage, { metadata as blogMeta } from "@/app/blog/page";
 import { generateStaticParams as slugParams } from "@/app/blog/[slug]/page";

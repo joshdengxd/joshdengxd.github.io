@@ -184,6 +184,110 @@
   font-size: var(--step-small);
 }
 
+/* 3D models (PRD-0002, ticket #96). The build writes <figure data-model> with the still picture in the plate; after load
+   the client wrapper adds an overlay to the plate (a button, and the viewer once started) and a help slot under it. The
+   overlay is out of the flow, so the plate never changes size. The plate is light in both themes, so the buttons carry
+   their own surface (panel) and the focus ring has a dark and a light part to show on it in both. */
+.prose figure[data-model] > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+}
+
+.prose figure[data-model] img,
+.modelOverlay {
+  grid-area: 1 / 1;
+}
+
+.modelOverlay {
+  position: relative;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.modelHolder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Reserve the controls' wrapped height before hydration. The active help or error shares this grid cell. */
+@media (scripting: enabled) {
+  .prose figure[data-model]::after {
+    content: var(--model-help);
+    visibility: hidden;
+    grid-area: 2 / 1;
+    font-size: var(--step-small);
+  }
+
+  .prose figure[data-model] figcaption {
+    grid-row: 3;
+  }
+}
+
+.modelHolder[data-ready="true"] {
+  pointer-events: auto;
+  background: var(--color-plate);
+}
+
+.modelHolder canvas:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--color-ground);
+}
+
+.modelButton {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent);
+  background: var(--color-panel);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--step-small);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.modelButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-ground);
+}
+
+.modelStop {
+  top: var(--space-3);
+  right: var(--space-3);
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
+
+.modelBadge {
+  cursor: default;
+}
+
+/* More specific than `.prose figure > div`, the plate rule, which would otherwise style this slot as a second plate. */
+.prose figure > .modelHelpSlot {
+  display: block;
+  position: relative;
+  grid-area: 2 / 1;
+  padding: 0;
+  background: transparent;
+}
+
+.modelHelp {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--step-small);
+}
+
 /* Code: the code face (set in the base styles) at the small step; a long line scrolls inside its block, never the page. */
 .prose pre {
   max-width: 100%;
