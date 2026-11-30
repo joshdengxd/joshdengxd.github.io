@@ -34,9 +34,10 @@ beforeAll(() => {
   big.writeUInt32LE(big.length, 8);
   writeFileSync(join(dir, "big.glb"), big);
   writeFileSync(join(dir, "big.webp"), WEBP);
-  const limit = Buffer.alloc(MODEL_MAX_BYTES);
+  const limit = Buffer.alloc(MODEL_MAX_BYTES, 0x20);
   glb.copy(limit);
   limit.writeUInt32LE(limit.length, 8);
+  limit.writeUInt32LE(limit.length - 20, 12); // whitespace padding inside the JSON chunk
   writeFileSync(join(dir, "limit.glb"), limit);
   writeFileSync(join(dir, "limit.webp"), WEBP);
   ctx = { slug: "my-post", dir, label: "public/blog/my-post/" };

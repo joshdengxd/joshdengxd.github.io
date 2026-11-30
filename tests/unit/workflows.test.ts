@@ -182,6 +182,11 @@ describe("all workflows: light CI that cannot hang", () => {
       (s) => /playwright|npm run e2e/.test(s.run ?? "") || /upload-artifact/.test(s.uses ?? ""),
     );
     expect(heavy).toHaveLength(4);
+    const defaultTests = heavy.find((s) => s.run === "npx playwright test");
+    expect(defaultTests?.env?.E2E_BUILD).toBe("default");
+    const build = steps.findIndex((s) => /npm run build\s+npm run check:fixture/.test(s.run ?? ""));
+    expect(steps.indexOf(defaultTests)).toBeGreaterThan(build);
+    expect(steps.findIndex((s) => s.run === "npm run e2e")).toBeGreaterThan(steps.indexOf(defaultTests));
     for (const s of heavy) {
       expect(String(s.if).replace(/\s+/g, " ")).toContain(COND);
     }

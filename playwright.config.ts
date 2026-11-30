@@ -11,6 +11,8 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: build === "default" ? "**/*.fixture.spec.ts" : "**/*.default.spec.ts",
   forbidOnly: !!process.env.CI,
+  // The hosted runner has four cores; browser tests also spend time waiting for navigation and UI transitions.
+  workers: process.env.CI ? 4 : undefined,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://localhost:${port}`, trace: "on-first-retry" },
