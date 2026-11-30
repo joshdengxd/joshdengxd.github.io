@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
 import { imageSize } from "image-size";
@@ -11,6 +11,7 @@ import { createHighlighter } from "shiki";
 import { createCssVariablesTheme } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { unified } from "unified";
+import { findGlbMetadata, findWebpMetadata, parseGlb } from "../../scripts/model-files.mjs";
 import { NEW_TAB_NOTE } from "../external-links";
 import { SITE_ORIGIN } from "../site";
 
@@ -97,14 +98,11 @@ const IMAGE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // 3D models in posts (PRD-0002, ticket #95). A model is named like a picture, `![alt text](model.glb "Caption")`, and
 // follows the same rules (own paragraph, top level, alt text, a file name only, an exact name in the post's folder). It
 // needs a still picture beside it with the same name and a `.webp` extension (`model.glb` and `model.webp`): the page
-// shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build reads only the
-// 12-byte `.glb` header and the file size; the model's contents are not read here.
+// shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build also checks model and still-picture metadata.
 export const MODEL_FORMAT = "glb";
 export const MODEL_STILL_FORMAT = "webp";
 /** The most a `.glb` file may hold: 5 MiB. */
 export const MODEL_MAX_BYTES = 5 * 1024 * 1024;
-const GLB_MAGIC = 0x46546c67; // "glTF", little endian
-const GLB_VERSION = 2;
 const isModelFile = (src: string) => /\.glb$/i.test(src);
 
 /** Where a post's pictures are: `dir` is read from disk, `label` is shown in messages, `slug` gives the URL. */
@@ -124,20 +122,37 @@ export class ImageError extends Error {
 const isElement = (node: HastNode, tag: string) => node.type === "element" && node.tagName === tag;
 
 /** The size of a picture file in the post's folder: an exact name match, a readable size. */
-function pictureSize(file: string, ctx: ImageContext, line: number, noun: string): { width: number; height: number } {
+function pictureSize(
+  file: string,
+  ctx: ImageContext,
+  line: number,
+  noun: string,
+  modelStill = false,
+): { width: number; height: number } {
   // An exact name match, so a name that works on Windows (case-insensitive) cannot 404 on the host (case-sensitive).
   if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(file)) {
     throw new ImageError(line, `the ${noun} "${file}" is not in ${ctx.label}`);
   }
   try {
-    const { width: w, height: h, orientation } = imageSize(readFileSync(join(ctx.dir, file)));
+    const data = readFileSync(join(ctx.dir, file));
+    const blocks = modelStill ? findWebpMetadata(data) : [];
+    if (blocks.length) {
+      throw new ImageError(
+        line,
+        `the still picture "${file}" has ${blocks.join(" and ")} metadata; export it again without metadata`,
+      );
+    }
+    const { width: w, height: h, orientation } = imageSize(data);
     // A JPEG whose EXIF orientation is 5-8 is shown turned a quarter: the box is the other way round.
     const [width, height] = orientation !== undefined && orientation >= 5 ? [h, w] : [w, h];
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
       throw new Error("no size");
     }
     return { width, height };
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageError) {
+      throw error;
+    }
     throw new ImageError(line, `the size of the ${noun} "${file}" cannot be read (is the file valid?)`);
   }
 }
@@ -165,25 +180,18 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
       `the model "${file}" is ${bytes} bytes; a model may be at most ${MODEL_MAX_BYTES / 1024 / 1024} MiB`,
     );
   }
-  const header = Buffer.alloc(12);
-  let read: number;
+  let fields;
   try {
-    const fd = openSync(path, "r");
-    try {
-      read = readSync(fd, header, 0, header.length, 0);
-    } finally {
-      closeSync(fd);
-    }
+    fields = findGlbMetadata(parseGlb(readFileSync(path)).json);
   } catch {
     throw invalid();
   }
-  const valid =
-    read === 12 &&
-    header.readUInt32LE(0) === GLB_MAGIC &&
-    header.readUInt32LE(4) === GLB_VERSION &&
-    header.readUInt32LE(8) === bytes;
-  if (!valid) {
-    throw invalid();
+  if (fields.length) {
+    const list = fields.map(({ field, what }) => `${field} ${what}`).join("; ");
+    throw new ImageError(
+      line,
+      `the model "${file}" has metadata that must not be published: ${list}. Run npm run glb:clean -- ${ctx.label}${file}`,
+    );
   }
 }
 
@@ -217,7 +225,7 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
       throw new ImageError(line, `the model "${src}" needs a still picture "${shown}" in ${ctx.label}`);
     }
   }
-  const size = pictureSize(shown, ctx, line, model ? `model "${src}"'s still picture` : "picture");
+  const size = pictureSize(shown, ctx, line, model ? `model "${src}"'s still picture` : "picture", model);
   const caption = typeof title === "string" ? title.trim() : "";
   const plate: HastNode = {
     type: "element",
