@@ -60,3 +60,9 @@ A [link to the blog](/blog/) and some `inline code`.
 ## A picture
 
 ![A diagram of three boxes, One, Two and Three, joined by arrows](diagram.svg "Figure 1: three boxes in a row, drawn on a light background.")
+
+## Models
+
+![A blue teapot with a lid, a spout and a handle, seen from slightly above](teapot.glb "Figure 2: a procedural teapot, the test model.")
+
+![The same teapot again, as a second model figure in the same post](teapot.glb)

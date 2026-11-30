@@ -74,6 +74,7 @@ describe("pictures in posts", () => {
     ["a javascript: URL", "![x](javascript:alert(1))", "not a URL or a data URL"],
     ["another format", "![x](anim.gif)", "must be svg, png, jpg, jpeg, webp"],
     ["no extension", "![x](diagram)", "must be svg, png, jpg, jpeg, webp"],
+    ["an extensionless file named gltf", "![x](gltf)", 'the picture "gltf" must be svg, png, jpg, jpeg, webp'],
     ["a missing file", "![x](nothing.svg)", 'the picture "nothing.svg" is not in public/blog/my-post/'],
     ["a file with no readable size", "![x](broken.svg)", "cannot be read"],
     ["empty alt text", "![](diagram.svg)", "needs alt text"],

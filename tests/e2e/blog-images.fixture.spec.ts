@@ -8,8 +8,9 @@ const ALT = "A diagram of three boxes, One, Two and Three, joined by arrows";
 const CAPTION = "Figure 1: three boxes in a row, drawn on a light background.";
 const PLATE = "rgb(239, 238, 234)"; // --color-plate, the same in both themes
 
-const figure = (page: Page) => page.locator("figure");
 const picture = (page: Page) => page.getByRole("img", { name: ALT });
+// The fixture post also has two model figures, so pick the one that holds the diagram.
+const figure = (page: Page) => page.locator("figure").filter({ has: picture(page) });
 
 test("the picture renders as a figure with its alt text and caption, loaded from the post's folder", async ({
   page,

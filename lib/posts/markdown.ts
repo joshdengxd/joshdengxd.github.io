@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { extname, join } from "node:path";
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
 import { imageSize } from "image-size";
 import rehypeSanitize, { defaultSchema, type Options } from "rehype-sanitize";
@@ -94,6 +94,19 @@ type HastNode = {
 export const IMAGE_FORMATS = ["svg", "png", "jpg", "jpeg", "webp"] as const;
 const IMAGE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+// 3D models in posts (PRD-0002, ticket #95). A model is named like a picture, `![alt text](model.glb "Caption")`, and
+// follows the same rules (own paragraph, top level, alt text, a file name only, an exact name in the post's folder). It
+// needs a still picture beside it with the same name and a `.webp` extension (`model.glb` and `model.webp`): the page
+// shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build reads only the
+// 12-byte `.glb` header and the file size; the model's contents are not read here.
+export const MODEL_FORMAT = "glb";
+export const MODEL_STILL_FORMAT = "webp";
+/** The most a `.glb` file may hold: 5 MiB. */
+export const MODEL_MAX_BYTES = 5 * 1024 * 1024;
+const GLB_MAGIC = 0x46546c67; // "glTF", little endian
+const GLB_VERSION = 2;
+const isModelFile = (src: string) => /\.glb$/i.test(src);
+
 /** Where a post's pictures are: `dir` is read from disk, `label` is shown in messages, `slug` gives the URL. */
 export type ImageContext = { slug: string; dir: string; label: string };
 
@@ -110,39 +123,101 @@ export class ImageError extends Error {
 
 const isElement = (node: HastNode, tag: string) => node.type === "element" && node.tagName === tag;
 
-function figureFor(img: HastNode, ctx: ImageContext): HastNode {
-  const line = img.position?.start.line ?? 1;
-  const { alt, src, title } = img.properties ?? {};
-  if (typeof alt !== "string" || alt.trim() === "") {
-    throw new ImageError(line, "a picture needs alt text: ![what the picture shows](file.svg)");
-  }
-  if (typeof src !== "string" || src === "") {
-    throw new ImageError(line, `a picture must be the name of a file in ${ctx.label}, not a URL or a data URL`);
-  }
-  if (!IMAGE_FILE_NAME.test(src)) {
-    throw new ImageError(line, `the picture "${src}" must be only a file name in ${ctx.label}, not a URL or a path`);
-  }
-  const extension = src.slice(src.lastIndexOf(".") + 1).toLowerCase();
-  if (!src.includes(".") || !(IMAGE_FORMATS as readonly string[]).includes(extension)) {
-    throw new ImageError(line, `the picture "${src}" must be ${IMAGE_FORMATS.join(", ")}`);
-  }
+/** The size of a picture file in the post's folder: an exact name match, a readable size. */
+function pictureSize(file: string, ctx: ImageContext, line: number, noun: string): { width: number; height: number } {
   // An exact name match, so a name that works on Windows (case-insensitive) cannot 404 on the host (case-sensitive).
-  const path = join(ctx.dir, src);
-  if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(src)) {
-    throw new ImageError(line, `the picture "${src}" is not in ${ctx.label}`);
+  if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(file)) {
+    throw new ImageError(line, `the ${noun} "${file}" is not in ${ctx.label}`);
   }
-  let size: { width: number; height: number };
   try {
-    const { width: w, height: h, orientation } = imageSize(readFileSync(path));
+    const { width: w, height: h, orientation } = imageSize(readFileSync(join(ctx.dir, file)));
     // A JPEG whose EXIF orientation is 5-8 is shown turned a quarter: the box is the other way round.
     const [width, height] = orientation !== undefined && orientation >= 5 ? [h, w] : [w, h];
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
       throw new Error("no size");
     }
-    size = { width, height };
+    return { width, height };
   } catch {
-    throw new ImageError(line, `the size of the picture "${src}" cannot be read (is the file valid?)`);
+    throw new ImageError(line, `the size of the ${noun} "${file}" cannot be read (is the file valid?)`);
   }
+}
+
+/** Checks the 12-byte header and the size of a `.glb` file in the post's folder. */
+function checkModelFile(file: string, ctx: ImageContext, line: number) {
+  if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(file)) {
+    throw new ImageError(line, `the model "${file}" is not in ${ctx.label}`);
+  }
+  const path = join(ctx.dir, file);
+  const invalid = () => new ImageError(line, `the model "${file}" is not a valid .glb file (version 2)`);
+  let bytes: number;
+  try {
+    const info = statSync(path);
+    if (!info.isFile()) {
+      throw invalid();
+    }
+    bytes = info.size;
+  } catch {
+    throw invalid();
+  }
+  if (bytes > MODEL_MAX_BYTES) {
+    throw new ImageError(
+      line,
+      `the model "${file}" is ${bytes} bytes; a model may be at most ${MODEL_MAX_BYTES / 1024 / 1024} MiB`,
+    );
+  }
+  const header = Buffer.alloc(12);
+  let read: number;
+  try {
+    const fd = openSync(path, "r");
+    try {
+      read = readSync(fd, header, 0, header.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    throw invalid();
+  }
+  const valid =
+    read === 12 &&
+    header.readUInt32LE(0) === GLB_MAGIC &&
+    header.readUInt32LE(4) === GLB_VERSION &&
+    header.readUInt32LE(8) === bytes;
+  if (!valid) {
+    throw invalid();
+  }
+}
+
+function figureFor(img: HastNode, ctx: ImageContext): HastNode {
+  const line = img.position?.start.line ?? 1;
+  const { alt, src, title } = img.properties ?? {};
+  const model = typeof src === "string" && isModelFile(src);
+  const noun = model ? "model" : "picture";
+  if (typeof alt !== "string" || alt.trim() === "") {
+    throw new ImageError(line, `a ${noun} needs alt text: ![what the ${noun} shows](file.${model ? "glb" : "svg"})`);
+  }
+  if (typeof src !== "string" || src === "") {
+    throw new ImageError(line, `a picture must be the name of a file in ${ctx.label}, not a URL or a data URL`);
+  }
+  if (!IMAGE_FILE_NAME.test(src)) {
+    throw new ImageError(line, `the ${noun} "${src}" must be only a file name in ${ctx.label}, not a URL or a path`);
+  }
+  const extension = extname(src).slice(1).toLowerCase();
+  if (extension === "gltf") {
+    throw new ImageError(line, `the model "${src}" must be a .${MODEL_FORMAT} file; .gltf is not accepted`);
+  }
+  if (!model && !(IMAGE_FORMATS as readonly string[]).includes(extension)) {
+    throw new ImageError(line, `the picture "${src}" must be ${IMAGE_FORMATS.join(", ")}`);
+  }
+  // A model shows its still picture: the same name with the .webp extension.
+  let shown = src;
+  if (model) {
+    checkModelFile(src, ctx, line);
+    shown = `${src.slice(0, -(MODEL_FORMAT.length + 1))}.${MODEL_STILL_FORMAT}`;
+    if (!existsSync(ctx.dir) || !readdirSync(ctx.dir).includes(shown)) {
+      throw new ImageError(line, `the model "${src}" needs a still picture "${shown}" in ${ctx.label}`);
+    }
+  }
+  const size = pictureSize(shown, ctx, line, model ? `model "${src}"'s still picture` : "picture");
   const caption = typeof title === "string" ? title.trim() : "";
   const plate: HastNode = {
     type: "element",
@@ -153,7 +228,7 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
         type: "element",
         tagName: "img",
         properties: {
-          src: `/blog/${ctx.slug}/${src}`,
+          src: `/blog/${ctx.slug}/${shown}`,
           alt,
           width: size.width,
           height: size.height,
@@ -167,8 +242,40 @@ function figureFor(img: HastNode, ctx: ImageContext): HastNode {
   const figcaption: HastNode[] = caption
     ? [{ type: "element", tagName: "figcaption", properties: {}, children: [{ type: "text", value: caption }] }]
     : [];
-  return { type: "element", tagName: "figure", properties: {}, children: [plate, ...figcaption] };
+  return {
+    type: "element",
+    tagName: "figure",
+    properties: model ? { dataModel: `/blog/${ctx.slug}/${src}` } : {},
+    children: [plate, ...figcaption],
+  };
 }
+
+const nounOf = (img: HastNode) =>
+  typeof img.properties?.src === "string" && isModelFile(img.properties.src) ? "model" : "picture";
+
+// Sanitizing removes unsupported URL schemes. Diagnose model URLs while their source is still available.
+const rejectModelUrls = () => (tree: object, file: { data: object }) => {
+  const ctx = (file.data as { images?: ImageContext }).images;
+  if (!ctx) {
+    return;
+  }
+  const walk = (node: HastNode) => {
+    const src = node.properties?.src;
+    if (
+      isElement(node, "img") &&
+      typeof src === "string" &&
+      /^[a-z][a-z0-9+.-]*:/i.test(src) &&
+      (isModelFile(src) || /^data:model\/gltf(?:-binary|\+json)[;,]/i.test(src))
+    ) {
+      throw new ImageError(
+        node.position?.start.line ?? 1,
+        `a model must be the name of a file in ${ctx.label}, not a URL or a data URL`,
+      );
+    }
+    node.children?.forEach(walk);
+  };
+  walk(tree as HastNode);
+};
 
 const rehypePictures = () => (tree: object, file: { data: object }) => {
   const ctx = (file.data as { images?: ImageContext }).images;
@@ -185,7 +292,7 @@ const rehypePictures = () => (tree: object, file: { data: object }) => {
         if (ctx && !top) {
           throw new ImageError(
             alone.position?.start.line ?? 1,
-            "a picture must stand at the top level, not in a list or a quote",
+            `a ${nounOf(alone)} must stand at the top level, not in a list or a quote`,
           );
         }
         if (ctx) {
@@ -198,7 +305,10 @@ const rehypePictures = () => (tree: object, file: { data: object }) => {
           children.splice(i--, 1);
           continue;
         }
-        throw new ImageError(child.position?.start.line ?? 1, "a picture must stand alone in its own paragraph");
+        throw new ImageError(
+          child.position?.start.line ?? 1,
+          `a ${nounOf(child)} must stand alone in its own paragraph`,
+        );
       } else {
         walk(child, false);
       }
@@ -276,6 +386,7 @@ async function buildProcessor(): Promise<Processor> {
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype)
+    .use(rejectModelUrls)
     .use(rehypeSanitize, schema)
     .use(rehypeExternalLinks)
     .use(rehypePictures)
