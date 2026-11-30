@@ -11,7 +11,7 @@ import { createHighlighter } from "shiki";
 import { createCssVariablesTheme } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { unified } from "unified";
-import { findGlbMetadata, findWebpMetadata, parseGlb } from "../../scripts/model-files.mjs";
+import { MODEL_MAX_BYTES, findGlbMetadata, findWebpMetadata, parseGlb } from "../../scripts/model-files.mjs";
 import { NEW_TAB_NOTE } from "../external-links";
 import { SITE_ORIGIN } from "../site";
 
@@ -101,8 +101,7 @@ const IMAGE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // shows that picture, and the figure carries the model's address in `data-model` for the viewer. The build also checks model and still-picture metadata.
 export const MODEL_FORMAT = "glb";
 export const MODEL_STILL_FORMAT = "webp";
-/** The most a `.glb` file may hold: 5 MiB. */
-export const MODEL_MAX_BYTES = 5 * 1024 * 1024;
+export { MODEL_MAX_BYTES };
 const isModelFile = (src: string) => /\.glb$/i.test(src);
 
 /** Where a post's pictures are: `dir` is read from disk, `label` is shown in messages, `slug` gives the URL. */

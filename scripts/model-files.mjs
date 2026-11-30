@@ -6,6 +6,8 @@ import { BIN_CHUNK, embedResources } from "./model-resources.mjs";
 //   - cleanGlb: the same file without those fields (the command's work).
 //   - findWebpMetadata: EXIF or XMP blocks in a still picture.
 
+export const MODEL_MAX_BYTES = 5 * 1024 * 1024;
+
 const GLB_MAGIC = 0x46546c67; // "glTF"
 const JSON_CHUNK = 0x4e4f534a; // "JSON"
 
@@ -155,10 +157,20 @@ function cleanJson(json) {
   return removed;
 }
 
+function checkModelSize(bytes) {
+  if (bytes > MODEL_MAX_BYTES) {
+    throw new Error(`cleaned model is ${bytes} bytes; a model may be at most ${MODEL_MAX_BYTES / 1024 / 1024} MiB`);
+  }
+}
+
 export function cleanGlb(buffer, readLocal) {
   const { json, chunks } = parseGlb(buffer);
   const removed = cleanJson(json);
   const embedded = embedResources(json, buffer, chunks, readLocal, removed);
+  if (removed.length === 0) {
+    checkModelSize(buffer.length);
+    return { buffer, removed };
+  }
   const text = Buffer.from(JSON.stringify(json), "utf8");
   const padded = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 0x20)]);
   const parts = [];
@@ -178,12 +190,13 @@ export function cleanGlb(buffer, readLocal) {
     }
     parts.push(buffer.subarray(chunk.start - 8, chunk.end));
   }
-  const body = Buffer.concat(parts);
   const header = Buffer.alloc(12);
+  const length = parts.reduce((total, part) => total + part.length, header.length);
+  checkModelSize(length);
   header.writeUInt32LE(GLB_MAGIC, 0);
   header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(12 + body.length, 8);
-  return { buffer: Buffer.concat([header, body]), removed };
+  header.writeUInt32LE(length, 8);
+  return { buffer: Buffer.concat([header, ...parts], length), removed };
 }
 
 /**

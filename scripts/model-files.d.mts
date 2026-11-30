@@ -1,3 +1,4 @@
+export const MODEL_MAX_BYTES: number;
 export function isFileLikeName(name: unknown): boolean;
 export function parseGlb(buffer: Buffer): {
   json: Record<string, unknown>;

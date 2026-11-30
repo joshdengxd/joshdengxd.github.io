@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ImageError, renderMarkdown, type ImageContext } from "@/lib/posts/markdown";
+import { ImageError, MODEL_MAX_BYTES, renderMarkdown, type ImageContext } from "@/lib/posts/markdown";
 import { cleanGlb, findGlbMetadata, findWebpMetadata, isFileLikeName, parseGlb } from "@/scripts/model-files.mjs";
 import { buildGlb, WEBP } from "./glb";
 
@@ -304,6 +304,29 @@ describe("the privacy check for model files (ticket #97)", () => {
         expect(findGlbMetadata(parseGlb(readFileSync(target)).json)).toEqual([]);
         expect(readFileSync(other).equals(buildGlb(dirty, bin))).toBe(true);
         expect(run(target).stdout).toContain("nothing to remove");
+      });
+
+      it("accepts exactly 5 MiB and preserves the source when embedding exceeds the limit", () => {
+        const target = join(dir, "boundary.glb");
+        const uri = "boundary.bin";
+        // Both boundary values have seven digits, so the padded JSON length stays constant.
+        const overhead = buildGlb(
+          { asset: { version: "2.0" }, buffers: [{ byteLength: MODEL_MAX_BYTES }] },
+          Buffer.alloc(0),
+        ).length;
+        const capacity = MODEL_MAX_BYTES - overhead;
+        const source = (byteLength: number) => buildGlb({ asset: { version: "2.0" }, buffers: [{ uri, byteLength }] });
+        writeFileSync(join(dir, uri), Buffer.alloc(capacity + 1));
+        writeFileSync(target, source(capacity));
+        expect(run(target).status).toBe(0);
+        expect(readFileSync(target)).toHaveLength(MODEL_MAX_BYTES);
+
+        const original = source(capacity + 1);
+        writeFileSync(target, original);
+        const result = run(target);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(`${MODEL_MAX_BYTES + 4} bytes`);
+        expect(readFileSync(target)).toEqual(original);
       });
 
       it("embeds local and data resources with aligned offsets and unchanged bytes", async () => {
