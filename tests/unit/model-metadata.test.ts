@@ -153,12 +153,12 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(tool.line).toBe(1);
       expect(tool.message).toContain('the model "tool.glb" has metadata that must not be published');
       expect(tool.message).toContain("asset.generator names the tool that made the file");
-      expect(tool.message).toContain("npm run glb:clean -- public/blog/my-post/tool.glb");
+      expect(tool.message).toContain("npm run glb:clean -- <authoring-folder>/tool.glb");
       expect((await failure("![A model](extras.glb)")).message).toContain("nodes[0].extras");
       const mixed = await failure("![A model](mixed.glb)");
       expect(mixed.message).toContain("asset.generator names the tool");
       expect(mixed.message).toContain("buffers[0].uri references resource bytes by URI");
-      expect(mixed.message).toContain("npm run glb:clean -- public/blog/my-post/mixed.glb");
+      expect(mixed.message).toContain("npm run glb:clean -- <authoring-folder>/mixed.glb");
       const uri = await failure("![A model](uri.glb)");
       expect(uri.message).toContain("buffers[0].uri references resource bytes by URI");
       expect(uri.message).toContain("npm run glb:clean");
@@ -219,13 +219,16 @@ describe("the privacy check for model files (ticket #97)", () => {
       expect(buffer.length % 4).toBe(0);
     });
 
-    it.each(["Albedo.ktx2", "Backdrop.AVIF", "Geometry.bin"])("rejects and cleans the resource name %s", (name) => {
-      const json = { ...CLEAN, nodes: [{ name, mesh: 0 }] };
-      expect(findGlbMetadata(json).map((entry) => entry.field)).toEqual(["nodes[0].name"]);
-      const { buffer, removed } = cleanGlb(buildGlb(json));
-      expect(removed).toEqual(["nodes[0].name"]);
-      expect(parseGlb(buffer).json).toEqual({ ...json, nodes: [{ mesh: 0 }] });
-    });
+    it.each(["Albedo.ktx2", "Backdrop.AVIF", "Geometry.bin", "Author-Source.SVG", "Author-Source.usdc"])(
+      "rejects and cleans the resource name %s",
+      (name) => {
+        const json = { ...CLEAN, nodes: [{ name, mesh: 0 }] };
+        expect(findGlbMetadata(json).map((entry) => entry.field)).toEqual(["nodes[0].name"]);
+        const { buffer, removed } = cleanGlb(buildGlb(json));
+        expect(removed).toEqual(["nodes[0].name"]);
+        expect(parseGlb(buffer).json).toEqual({ ...json, nodes: [{ mesh: 0 }] });
+      },
+    );
 
     it("removes the XMP extension, the entries that name it and an extensions object it empties", () => {
       const withXmp = buildGlb({

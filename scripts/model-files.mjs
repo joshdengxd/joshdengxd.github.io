@@ -11,7 +11,7 @@ const JSON_CHUNK = 0x4e4f534a; // "JSON"
 
 // A name that looks like a file name or a path on someone's disk, not a name for a part of the model.
 const FILE_EXTENSION =
-  /\.(png|jpe?g|webp|ktx2|avif|gif|tga|bmp|tiff?|exr|hdr|psd|kra|blend\d*|fbx|obj|gltf|glb|bin|dae|3ds|stl|ply|usd[az]?|max|mb|ma|zprj|zpac|avt|spp|sbsar|ztn)$/i;
+  /\.(png|jpe?g|webp|ktx2|avif|svg|gif|tga|bmp|tiff?|exr|hdr|psd|kra|blend\d*|fbx|obj|gltf|glb|bin|dae|3ds|stl|ply|usd[acz]?|max|mb|ma|zprj|zpac|avt|spp|sbsar|ztn)$/i;
 const PATH_LIKE = /[\\/]|^[a-z]:/i;
 const XMP_EXTENSION = "KHR_xmp_json_ld"; // the standard place for author and tool metadata in a glTF
 

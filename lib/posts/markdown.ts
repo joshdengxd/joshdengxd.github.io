@@ -193,7 +193,7 @@ function checkModelFile(file: string, ctx: ImageContext, line: number) {
     const list = fields.map(({ field, what }) => `${field} ${what}`).join("; ");
     throw new ImageError(
       line,
-      `the model "${file}" has metadata that must not be published: ${list}. Run npm run glb:clean -- ${ctx.label}${file}`,
+      `the model "${file}" has metadata that must not be published: ${list}. Clean the source outside public/ with npm run glb:clean -- <authoring-folder>/${file}, then copy the cleaned model into ${ctx.label}`,
     );
   }
 }
