@@ -254,3 +254,45 @@ it("fits the model on a tall plate initially and on Home after a resize", async 
     viewer.dispose();
   }
 });
+
+it("allows page wheel scrolling after blur and pinch zoom from that same state", async () => {
+  class Observer {
+    observe = vi.fn();
+    disconnect = vi.fn();
+  }
+  vi.stubGlobal("ResizeObserver", Observer);
+  vi.stubGlobal("IntersectionObserver", Observer);
+  vi.stubGlobal("requestAnimationFrame", () => 1);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const holder = container();
+  document.body.append(holder);
+  const button = document.createElement("button");
+  button.textContent = "Show picture";
+  holder.append(button);
+  const viewer = await startViewer(holder, "/m.glb", { still: true });
+  try {
+    const { canvas } = viewer;
+    canvas.setPointerCapture = vi.fn();
+    canvas.releasePointerCapture = vi.fn();
+    canvas.focus();
+    button.focus();
+    const camera = spies.render.mock.calls[0][1];
+    const distance = camera.position.length();
+    const wheel = new WheelEvent("wheel", { deltaY: 100, cancelable: true });
+    canvas.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+    expect(camera.position.length()).toBe(distance);
+
+    const touch = (type: string, pointerId: number, clientX: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId, clientX, bubbles: true }));
+    touch("pointerdown", 1, 20);
+    touch("pointerdown", 2, 60);
+    touch("pointermove", 2, 100);
+    expect(camera.position.length()).toBeLessThan(distance);
+    touch("pointerup", 2, 100);
+    touch("pointerup", 1, 20);
+  } finally {
+    viewer.dispose();
+    holder.remove();
+  }
+});

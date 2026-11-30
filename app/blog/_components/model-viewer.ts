@@ -34,10 +34,7 @@ export type Viewer = {
 export type ViewerOptions = {
   /** Without a slow automatic rotation (reduced motion). */
   still: boolean;
-  /**
-   * Aborted when the viewer is stopped before it has started: nothing is built after that. The model's download itself
-   * is not cancelled (the loader cannot); its result is discarded.
-   */
+  /** If stopped during loading, discard the completed download before building the viewer. */
   signal?: AbortSignal;
 };
 
@@ -192,6 +189,12 @@ function buildViewer(
   controls.enableZoom = false;
   const onFocus = () => (controls.enableZoom = true);
   const onBlur = () => (controls.enableZoom = false);
+  const focusOnTouch = (event: PointerEvent) => {
+    if (event.pointerType === "touch") {
+      canvas.focus({ preventScroll: true });
+    }
+  };
+  canvas.addEventListener("pointerdown", focusOnTouch, true);
   canvas.addEventListener("focus", onFocus);
   canvas.addEventListener("blur", onBlur);
   const stopAutoRotate = () => (controls.autoRotate = false);
@@ -250,6 +253,7 @@ function buildViewer(
   canvas.addEventListener("keydown", onKeyDown);
   cleanup.push(() => {
     canvas.removeEventListener("keydown", onKeyDown);
+    canvas.removeEventListener("pointerdown", focusOnTouch, true);
     canvas.removeEventListener("focus", onFocus);
     canvas.removeEventListener("blur", onBlur);
   });
