@@ -96,6 +96,23 @@ describe("post body with 3D models (ticket #96)", () => {
     expect(dispose).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["loading", "ready"])("Escape on Show picture stops a %s viewer and restores focus", async (state) => {
+    if (state === "loading") {
+      startViewer.mockImplementation(() => new Promise(vi.fn()));
+    }
+    render(<PostBody html={HTML} className="prose" />);
+    await click(await screen.findByRole("button", { name: "View in 3D: First model" }));
+    const stop = screen.getByRole("button", { name: "Show picture" });
+    if (state === "ready") {
+      expect(screen.getByRole("group", { name: "3D model: First model" })).toHaveFocus();
+      stop.focus();
+    }
+    expect(stop).toHaveFocus();
+    fireEvent.keyDown(stop, { key: "Escape" });
+    expect(await screen.findByRole("button", { name: "View in 3D: First model" })).toHaveFocus();
+    expect(startViewer.mock.calls[0][2].signal.aborted).toBe(true);
+  });
+
   it("keeps the still picture and says so when the viewer cannot start", async () => {
     startViewer.mockRejectedValue(new Error("no WebGL"));
     render(<PostBody html={HTML} className="prose" />);

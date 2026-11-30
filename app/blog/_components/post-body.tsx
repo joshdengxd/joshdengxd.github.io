@@ -61,6 +61,13 @@ function ModelFigure({
     let cancelled = false;
     const abort = new AbortController();
     let viewer: Viewer | undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        stop.current();
+      }
+    };
+    slot.overlay.addEventListener("keydown", onKeyDown);
     (async () => {
       try {
         const { startViewer } = await import("./model-viewer");
@@ -78,12 +85,6 @@ function ModelFigure({
         started.canvas.setAttribute("role", "group");
         started.canvas.setAttribute("aria-label", `3D model: ${slot.alt}`);
         started.canvas.setAttribute("aria-describedby", helpId);
-        started.canvas.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            stop.current();
-          }
-        });
         setReady(true);
         // Focus moves into the viewer unless the reader has gone elsewhere while it loaded.
         const here = document.activeElement;
@@ -98,12 +99,13 @@ function ModelFigure({
       }
     })();
     return () => {
+      slot.overlay.removeEventListener("keydown", onKeyDown);
       cancelled = true;
       abort.abort();
       viewer?.dispose();
       setReady(false);
     };
-  }, [active, slot.url, slot.alt, helpId]);
+  }, [active, slot, helpId]);
 
   // The start button goes away when the viewer starts, so focus moves to Show picture (it cancels the load, too). After
   // the viewer stops, focus returns to the button that started it, but only when no other viewer has started meanwhile

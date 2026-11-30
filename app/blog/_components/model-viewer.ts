@@ -7,6 +7,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  LoadingManager,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
@@ -44,21 +45,44 @@ const HANDLED_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=
 const ROTATE_STEP = Math.PI / 12; // 15 degrees per key press
 const ZOOM_STEP = 0.85;
 
-function disposeObject(root: Object3D) {
-  root.traverse((node) => {
-    // Meshes, and also lines, points and instanced meshes: anything with a geometry.
-    const part = node as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
-    part.geometry?.dispose();
-    const materials: Material[] = ([] as Material[]).concat(part.material ?? []);
-    for (const material of materials) {
-      for (const value of Object.values(material)) {
-        if (value instanceof Texture) {
-          value.dispose();
-        }
+function disposeModel(scenes: Object3D[]) {
+  const textures = new Set<Texture>();
+  const bitmaps = new Set<ImageBitmap>();
+  const materials = new Set<Material>();
+  const geometries = new Set<BufferGeometry>();
+  for (const scene of scenes) {
+    scene.traverse((node) => {
+      // Meshes, and also lines, points and instanced meshes: anything with a geometry.
+      const part = node as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
+      if (part.geometry) {
+        geometries.add(part.geometry);
       }
-      material.dispose();
+      for (const material of ([] as Material[]).concat(part.material ?? [])) {
+        materials.add(material);
+      }
+    });
+  }
+  for (const material of materials) {
+    for (const value of Object.values(material)) {
+      if (value instanceof Texture) {
+        textures.add(value);
+      }
     }
-  });
+    material.dispose();
+  }
+  for (const texture of textures) {
+    const image: unknown = texture.source.data;
+    if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) {
+      bitmaps.add(image);
+    }
+    texture.dispose();
+  }
+  for (const bitmap of bitmaps) {
+    bitmap.close();
+  }
+  for (const geometry of geometries) {
+    geometry.dispose();
+  }
 }
 
 /** Loads the model and draws it into `container`. Rejects when WebGL is unavailable or the model cannot be loaded. */
@@ -72,14 +96,23 @@ export async function startViewer(container: HTMLElement, url: string, options: 
   gl.getExtension("WEBGL_lose_context")?.loseContext();
 
   // The model is loaded before any WebGL context of ours exists, so a viewer stopped while it loads leaves nothing behind.
-  const loader = new GLTFLoader();
+  const manager = new LoadingManager();
+  manager.setURLModifier((resource) => {
+    const resolved = new URL(resource, document.baseURI);
+    // GLTFLoader uses local blob URLs for images embedded in binary buffer views.
+    if (resolved.protocol !== "data:" && resolved.origin !== window.location.origin) {
+      throw new Error("Model resources must be hosted on this site");
+    }
+    return resolved.href;
+  });
+  const loader = new GLTFLoader(manager);
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const model: Object3D = (await loader.loadAsync(url)).scene;
+  const { scene: model, scenes } = await loader.loadAsync(url);
   if (options.signal?.aborted) {
-    disposeObject(model);
+    disposeModel(scenes);
     throw new DOMException("The viewer was stopped while the model loaded", "AbortError");
   }
-  const cleanup: (() => void)[] = [() => disposeObject(model)];
+  const cleanup: (() => void)[] = [() => disposeModel(scenes)];
   const dispose = () => {
     while (cleanup.length) {
       cleanup.pop()?.();

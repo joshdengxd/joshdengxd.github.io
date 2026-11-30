@@ -1,4 +1,13 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type PerspectiveCamera } from "three";
+import {
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  Texture,
+  type LoadingManager,
+  Vector3,
+  type PerspectiveCamera,
+} from "three";
 import { startViewer } from "@/app/blog/_components/model-viewer";
 
 // The paths that clean up after a viewer that does not get built (ticket #96). three.js is real except for four parts:
@@ -17,9 +26,10 @@ const spies = vi.hoisted(() => ({
 
 vi.mock("three/addons/loaders/GLTFLoader.js", () => ({
   GLTFLoader: class {
+    constructor(private manager: LoadingManager) {}
     setMeshoptDecoder = vi.fn();
     loadAsync(url: string) {
-      return spies.loadAsync(url);
+      return spies.loadAsync(url, this.manager);
     }
   },
 }));
@@ -64,7 +74,8 @@ let disposeGeometry: ReturnType<typeof vi.spyOn>;
 const newModel = () => {
   const geometry = new BoxGeometry();
   disposeGeometry = vi.spyOn(geometry, "dispose");
-  return { scene: new Group().add(new Mesh(geometry, new MeshBasicMaterial())) };
+  const scene = new Group().add(new Mesh(geometry, new MeshBasicMaterial()));
+  return { scene, scenes: [scene] };
 };
 
 beforeEach(() => {
@@ -98,6 +109,62 @@ describe("the viewer's cleanup (ticket #96)", () => {
     });
     expect(spies.rendererCreated).not.toHaveBeenCalled(); // no WebGL context for a viewer nobody sees
     expect(disposeGeometry).toHaveBeenCalledTimes(1);
+  });
+
+  it("disposes shared textures and closes each decoded bitmap once after cancellation", async () => {
+    class Bitmap {
+      close = vi.fn();
+    }
+    vi.stubGlobal("ImageBitmap", Bitmap);
+    const bitmap = new Bitmap();
+    const texture = new Texture(bitmap as unknown as ImageBitmap);
+    const copy = texture.clone();
+    const disposeTexture = vi.spyOn(texture, "dispose");
+    const disposeCopy = vi.spyOn(copy, "dispose");
+    const material = new MeshBasicMaterial({ map: texture, alphaMap: copy });
+    const model = newModel();
+    model.scene.add(new Mesh(new BoxGeometry(), material), new Mesh(new BoxGeometry(), material));
+    spies.loadAsync.mockResolvedValue(model);
+    await expect(startViewer(container(), "/m.glb", { ...options, signal: AbortSignal.abort() })).rejects.toMatchObject(
+      {
+        name: "AbortError",
+      },
+    );
+    expect(disposeTexture).toHaveBeenCalledOnce();
+    expect(disposeCopy).toHaveBeenCalledOnce();
+    expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it("restricts subordinate resources to this site and permits embedded texture data", async () => {
+    const embedded =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    const { GLTFLoader } = await vi.importActual<typeof import("three/addons/loaders/GLTFLoader.js")>(
+      "three/addons/loaders/GLTFLoader.js",
+    );
+    const bitmap = { width: 1, height: 1 };
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+    const fetchResource = vi.spyOn(globalThis, "fetch");
+    const blob = `blob:${window.location.origin}/embedded-texture`;
+    spies.loadAsync.mockImplementation(async (_url: string, manager: LoadingManager) => {
+      const document = {
+        asset: { version: "2.0" },
+        scenes: [{}],
+        images: [{ uri: embedded }],
+        textures: [{ source: 0 }],
+        buffers: [{ byteLength: 4, uri: "https://assets.example/mesh.bin" }],
+      };
+      const { parser } = await new GLTFLoader(manager).parseAsync(JSON.stringify(document), "/blog/p/");
+      const texture: Texture = await parser.getDependency("texture", 0);
+      expect(texture.source.data).toBe(bitmap);
+      expect(manager.resolveURL(blob)).toBe(blob);
+      expect(manager.resolveURL("/blog/p/mesh.bin")).toBe(`${window.location.origin}/blog/p/mesh.bin`);
+      return parser.getDependency("buffer", 0);
+    });
+    await expect(startViewer(container(), "/m.glb", options)).rejects.toThrow(
+      "Model resources must be hosted on this site",
+    );
+    expect(fetchResource.mock.calls.map(([url]) => url)).toEqual([embedded]);
+    expect(spies.rendererCreated).not.toHaveBeenCalled();
   });
 
   it("frees the renderer, its context and the model when building fails half way", async () => {
