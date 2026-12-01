@@ -205,8 +205,15 @@ for (const javaScriptEnabled of [true, false]) {
 
     test("latest posts match the blog index in order and link to the archive", async ({ page }) => {
       await page.goto("/blog/");
-      const readPosts = (items: ReturnType<Page["locator"]>) =>
-        items.evaluateAll((nodes) =>
+      const readPosts = async (items: ReturnType<Page["locator"]>) => {
+        const firstDate = items.first().locator("time");
+        await expect(firstDate).toBeVisible();
+        if (javaScriptEnabled) {
+          await expect(firstDate).not.toContainText("(UTC)");
+        } else {
+          await expect(firstDate).toContainText("(UTC)");
+        }
+        return items.evaluateAll((nodes) =>
           nodes.map((node) => ({
             title: node.querySelector("h2 a, h3 a")?.textContent,
             href: node.querySelector("h2 a, h3 a")?.getAttribute("href"),
@@ -214,6 +221,7 @@ for (const javaScriptEnabled of [true, false]) {
             summary: node.querySelector("p:last-of-type")?.textContent,
           })),
         );
+      };
       const expected = (await readPosts(page.locator("main li > article"))).slice(0, 3);
       await page.goto("/");
       const latest = page.getByRole("region", { name: "Latest posts" });
