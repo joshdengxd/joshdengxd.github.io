@@ -44,18 +44,20 @@ describe("/blog/ with the published posts", () => {
 
   it("generates the post page and one page per tag, with no hidden _none page", async () => {
     expect(await slugParams()).toEqual([
+      { slug: "how-ai-flipped-the-way-i-learn" },
       { slug: "how-my-agents-learn-the-way-i-work" },
       { slug: "how-do-i-trust-my-agents-more" },
     ]);
-    expect((await tagParams()).map((p) => p.tag).sort()).toEqual(["agents", "learning", "verification"]);
+    expect((await tagParams()).map((p) => p.tag).sort()).toEqual(["agents", "ai", "learning", "verification"]);
   });
 
   it("lists the post and its tag pages in the sitemap", async () => {
     const urls = (await sitemap()).map((e) => e.url).join(" ");
     expect(urls).not.toContain("_none");
     expect(urls).toContain("/blog/how-do-i-trust-my-agents-more");
+    expect(urls).toContain("/blog/how-ai-flipped-the-way-i-learn");
     expect(urls).toContain("/blog/how-my-agents-learn-the-way-i-work");
-    for (const tag of ["agents", "learning", "verification"]) {
+    for (const tag of ["agents", "ai", "learning", "verification"]) {
       expect(urls).toContain(`/blog/tags/${tag}`);
     }
   });
