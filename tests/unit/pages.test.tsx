@@ -28,7 +28,7 @@ const slashed = (href: string | null) => href?.replace(/\/?$/, "/");
 
 describe("home", () => {
   it("has the written intro, word for word, no placeholder, and no 'under construction' line", () => {
-    const { container } = render(<HomeView />);
+    const { container } = render(<HomeView posts={[]} />);
     expect(screen.queryByText(/under construction/i)).toBeNull();
     const intro = screen.getByRole("region", { name: "Intro" });
     expect(intro).toHaveTextContent(
@@ -38,8 +38,8 @@ describe("home", () => {
     expect(container.querySelectorAll("[data-placeholder]")).toHaveLength(0);
   });
 
-  it("is its first screen only: no heading but the name, and no Focus, Featured repos or Latest posts", () => {
-    const { container } = render(<HomeView />);
+  it("shows only the first screen when the blog is empty", () => {
+    const { container } = render(<HomeView posts={[]} />);
     expect(screen.getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
     expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
     expect(container.querySelector("article")).toBeNull();

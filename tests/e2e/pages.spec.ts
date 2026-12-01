@@ -151,7 +151,7 @@ test.describe("projects", () => {
 });
 
 test.describe("home", () => {
-  test("the D5 first screen and navigation utilities, nothing between or after", async ({ page }) => {
+  test("the personal introduction precedes latest posts and profile links remain in navigation", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const problems = watch(page);
     await page.goto("/");
@@ -163,13 +163,11 @@ test.describe("home", () => {
       "Xindong Deng (Josh). A software developer since 2018 and an AI-native builder, in Alberta, Canada.",
     );
 
-    // No heading but the name; no Focus, Featured repos or Latest posts.
-    await expect(page.getByRole("heading")).toHaveCount(1);
-    for (const name of ["Focus", "Featured repos", "Latest posts"]) {
+    await expect(page.locator("main section").first()).toHaveAccessibleName("Intro");
+    for (const name of ["Focus", "Featured repos"]) {
       await expect(page.getByRole("region", { name })).toHaveCount(0);
     }
-    await expect(page.locator("main article")).toHaveCount(0);
-    await expect(page.locator("main a")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Latest posts" })).toBeVisible();
     await expect(
       page.getByRole("banner").getByRole("link", { name: "GitHub" }).filter({ visible: true }),
     ).toBeVisible();
@@ -205,15 +203,23 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(`JavaScript ${javaScriptEnabled ? "on" : "off"}: home and About after the removals`, () => {
     test.use({ javaScriptEnabled });
 
-    test("/ has only its first screen and navigation utilities, no Focus, Featured repos or Latest posts", async ({
-      page,
-    }) => {
+    test("latest posts match the blog index in order and link to the archive", async ({ page }) => {
+      await page.goto("/blog/");
+      const readPosts = (items: ReturnType<Page["locator"]>) =>
+        items.evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            title: node.querySelector("h2 a, h3 a")?.textContent,
+            href: node.querySelector("h2 a, h3 a")?.getAttribute("href"),
+            date: node.querySelector("time")?.textContent,
+            summary: node.querySelector("p:last-of-type")?.textContent,
+          })),
+        );
+      const expected = (await readPosts(page.locator("main li > article"))).slice(0, 3);
       await page.goto("/");
-      await expect(page.getByRole("heading")).toHaveCount(1);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Josh\s*Deng/);
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
-      await expect(page.locator("main article, main ol")).toHaveCount(0);
-      await expect(page.locator("main a")).toHaveCount(0);
+      const latest = page.getByRole("region", { name: "Latest posts" });
+      expect(await readPosts(latest.locator("li > article"))).toEqual(expected);
+      await expect(latest.getByRole("link").last()).toHaveText("All blog posts");
+      await expect(latest.getByRole("link").last()).toHaveAttribute("href", "/blog/");
       await expect(page.getByRole("contentinfo")).toHaveCount(0);
       const footer = page.getByRole("banner");
       await expect(footer.getByRole("link", { name: "GitHub" }).filter({ visible: true })).toBeVisible();

@@ -1,5 +1,5 @@
 /* Direction D5 on the home page: the first screen is the name and the intro; the navigation panel is the
-   shell's, the same as on every page. The profile links live in navigation utilities. Nothing follows the first screen. */
+   shell's, the same as on every page. The profile links live in navigation utilities. */
 .name {
   /* the first screen is one viewport high: the name fills it from the foot */
   min-height: 55svh;
@@ -37,4 +37,18 @@
     max-width: var(--measure);
     padding-top: 0;
   }
+}
+
+.latest {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-7) var(--margin-page);
+  overflow-wrap: anywhere;
+}
+
+.archive {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
