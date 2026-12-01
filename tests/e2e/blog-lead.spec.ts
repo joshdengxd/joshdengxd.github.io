@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 const LEAD =
   "I think of this blog as a journal. It’s where I write about what’s been on my mind and what I’m learning along the way. If something here helps you, I’m glad I shared it.";
-const DESCRIPTION = "A personal journal of what’s been on my mind and what I’m learning along the way.";
+const DESCRIPTION =
+  "I write about what I’m learning, from asking coding agents to check their own work to learning a new skill with AI.";
 
 test.describe("blog opening line, JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
@@ -20,6 +21,7 @@ test.describe("blog opening line, JavaScript off", () => {
       'meta[property="og:description"]',
       'meta[name="twitter:description"]',
     ]) {
+      await expect(page.locator(selector)).toHaveCount(1);
       await expect(page.locator(selector)).toHaveAttribute("content", DESCRIPTION);
     }
   });

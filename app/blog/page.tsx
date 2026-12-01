@@ -5,7 +5,7 @@ import styles from "./blog.module.css";
 
 export const metadata = blogMetadata(
   "Blog",
-  "A personal journal of what’s been on my mind and what I’m learning along the way.",
+  "I write about what I’m learning, from asking coding agents to check their own work to learning a new skill with AI.",
   "/blog/",
 );
 
