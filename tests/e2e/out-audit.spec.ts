@@ -298,7 +298,11 @@ test.describe("personal details", () => {
         if (href.startsWith("/") || href.startsWith("#")) {
           continue;
         }
-        const approved = allowed.includes(href) || (p.path === wrapUpPost && wrapUpSources.includes(href));
+        const approved =
+          allowed.includes(href) ||
+          (p.path === wrapUpPost && wrapUpSources.includes(href)) ||
+          (p.path === "/blog/how-ai-flipped-the-way-i-learn/" &&
+            href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8");
         expect(approved, `${p.file} links ${href}`).toBe(true);
       }
     }
