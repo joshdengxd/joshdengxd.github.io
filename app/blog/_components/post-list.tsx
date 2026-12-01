@@ -5,9 +5,12 @@ import { PostDate } from "./post-client";
 import { TagLinks } from "./tag-links";
 
 /** Posts as given (the caller sorts, newest first), or the empty state when there are none. */
-export function PostList({ posts, empty }: { posts: Post[]; empty: string }) {
+type PostListProps = { posts: Post[] } & ({ empty: string; variant?: "archive" } | { variant: "home"; empty?: never });
+
+export function PostList({ posts, empty, variant = "archive" }: PostListProps) {
+  const Heading = variant === "home" ? "h3" : "h2";
   if (posts.length === 0) {
-    return <p className={styles.empty}>{empty}</p>;
+    return empty ? <p className={styles.empty}>{empty}</p> : null;
   }
   return (
     <ol className={styles.list}>
@@ -17,11 +20,11 @@ export function PostList({ posts, empty }: { posts: Post[]; empty: string }) {
             <p className={styles.meta}>
               <PostDate iso={post.date} />
             </p>
-            <h2 className={styles.itemTitle}>
+            <Heading className={styles.itemTitle}>
               <Link href={`/blog/${post.slug}/`}>{post.title}</Link>
-            </h2>
+            </Heading>
             <p className={styles.summary}>{post.summary}</p>
-            <TagLinks tags={post.tags} />
+            {variant === "archive" && <TagLinks tags={post.tags} />}
           </article>
         </li>
       ))}

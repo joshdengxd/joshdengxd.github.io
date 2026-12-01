@@ -1,4 +1,5 @@
 import { pageMetadata } from "@/lib/metadata";
+import { getPosts } from "@/lib/posts/loader";
 import { SITE_NAME } from "@/lib/site";
 import { HomeView } from "./_home/home-view";
 
@@ -9,6 +10,7 @@ export const metadata = pageMetadata({
   path: "/",
 });
 
-export default function Home() {
-  return <HomeView />;
+export default async function Home() {
+  const posts = await getPosts();
+  return <HomeView posts={posts.slice(0, 3)} />;
 }

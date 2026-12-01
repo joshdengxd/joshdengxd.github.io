@@ -1,10 +1,12 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
+import type { Post } from "@/lib/posts/loader";
+import { PostList } from "../blog/_components/post-list";
 import styles from "./home.module.css";
 
 const second = { "--reveal-index": 1 } as CSSProperties;
 
-/** The home page: the D5 first screen (name and intro panel). Profile links live in navigation utilities; no content footer. */
-export function HomeView() {
+export function HomeView({ posts }: { posts: Post[] }) {
   return (
     <>
       {/* The big name is a plain heading: the small wordmark in the panel is the home link (ticket #33). */}
@@ -27,6 +29,15 @@ export function HomeView() {
           </p>
         </section>
       </div>
+      {posts.length > 0 && (
+        <section aria-labelledby="latest-posts" className={styles.latest}>
+          <h2 id="latest-posts">Latest posts</h2>
+          <PostList posts={posts} variant="home" />
+          <Link className={styles.archive} href="/blog/">
+            All blog posts
+          </Link>
+        </section>
+      )}
     </>
   );
 }
