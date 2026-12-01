@@ -70,7 +70,11 @@ test.describe("projects", () => {
       await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", project.summary);
       await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
       await expect(page.locator("[data-placeholder]")).toHaveCount(0);
-      for (const text of [...project.whatItDoes, ...project.howItWorks, ...project.whyItExists]) {
+      for (const text of [
+        ...project.whatItDoes,
+        ...project.howItWorks.map(({ text }) => text),
+        ...project.whyItExists,
+      ]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
       }
       expect(await (await request.get("/sitemap.xml")).text()).toContain(`/projects/${slug}/</loc>`);
@@ -85,7 +89,11 @@ test.describe("projects", () => {
       await page.goto(`/projects/${slug}/`);
       const project = PROJECTS.find((p) => p.slug === slug)!;
       await expect(page.locator("[data-placeholder]")).toHaveCount(0);
-      for (const text of [...project.whatItDoes, ...project.howItWorks, ...project.whyItExists]) {
+      for (const text of [
+        ...project.whatItDoes,
+        ...project.howItWorks.map(({ text }) => text),
+        ...project.whyItExists,
+      ]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
       }
     }
@@ -114,7 +122,7 @@ test.describe("projects", () => {
             const how = page.getByRole("region", { name: "How it works" });
             await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
             await expect(how).toBeVisible();
-            for (const text of project.howItWorks) {
+            for (const { text } of project.howItWorks) {
               await expect(how.getByText(text, { exact: true })).toBeVisible();
             }
             for (const { label, href } of project.guideLinks) {
@@ -298,5 +306,30 @@ test.describe("how this site is built", () => {
     await expect(page.getByRole("link", { name: "Project board" })).toHaveAttribute("href", PROJECT_BOARD_URL);
     await expect(page.getByRole("link", { name: "Merged pull requests" })).toHaveAttribute("href", MERGED_PRS_URL);
     await expect(page.getByRole("link", { name: "Repository" })).toHaveAttribute("href", SITE_REPO_URL);
+  });
+});
+
+test.describe("shared-skills related reading", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the verification passage links to the agent-trust essay by keyboard", async ({ page }) => {
+    await page.goto("/projects/josh-shared-skills/");
+    const how = page.getByRole("region", { name: "How it works" });
+    const passage = how
+      .locator("p")
+      .filter({ hasText: "Fresh agents independently verify the behaviour and review the code." });
+    const label = "How I ask coding agents to check their own work";
+    const nextBlock = passage.locator("xpath=following-sibling::*[1]");
+    const link = nextBlock.getByRole("link", { name: label, exact: true });
+    await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(1);
+    await expect(link).toHaveText(label);
+    await expect(link).toHaveAttribute("href", "/blog/how-do-i-trust-my-agents-more/");
+    await expect(nextBlock.locator("xpath=following-sibling::*[1]")).toContainText("Landing checks the pull request");
+    await how.getByRole("link", { name: "Open full-size diagram" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/blog/how-do-i-trust-my-agents-more/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("How do I trust my agents more?");
   });
 });

@@ -109,7 +109,7 @@ describe("a project page", () => {
     expect(screen.getByRole("heading", { level: 1, name: p.name })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: opensInNewTab(`${p.name} on GitHub`) })).toHaveAttribute("href", p.repoUrl);
     expect(container.querySelectorAll("[data-placeholder]")).toHaveLength(0);
-    for (const text of [...p.whatItDoes, ...p.howItWorks, ...p.whyItExists]) {
+    for (const text of [...p.whatItDoes, ...p.howItWorks.map(({ text }) => text), ...p.whyItExists]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     expect(headings(2)).toEqual(["Repository", "What it does", "How it works", "Why it exists"]);
