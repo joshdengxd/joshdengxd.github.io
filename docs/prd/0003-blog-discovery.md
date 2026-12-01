@@ -10,7 +10,7 @@ The site already exports HTML, a sitemap, robots.txt, canonical URLs and social 
 
 ## Latest posts on the homepage
 
-After the personal introduction, show the newest three published posts with their linked titles, dates and existing summaries. Follow the blog index order and link to the full archive. Show fewer when fewer exist and omit the section when empty. The links must work in the exported HTML, with a keyboard and on a narrow screen. Publishing a new post should update the homepage on the same build.
+After the personal introduction, show a “Latest post” section with the newest published post’s linked title, date and existing summary. Follow the blog index order and link to the full archive. Omit the section when there are no published posts. Both links must work in the exported HTML, with a keyboard and on a narrow screen. Publishing a newer post should replace the featured post on the same build.
 
 ## Site-wide discovery priorities
 

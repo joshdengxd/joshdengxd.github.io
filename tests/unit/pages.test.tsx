@@ -28,7 +28,7 @@ const slashed = (href: string | null) => href?.replace(/\/?$/, "/");
 
 describe("home", () => {
   it("has the written intro, word for word, no placeholder, and no 'under construction' line", () => {
-    const { container } = render(<HomeView posts={[]} />);
+    const { container } = render(<HomeView />);
     expect(screen.queryByText(/under construction/i)).toBeNull();
     const intro = screen.getByRole("region", { name: "Intro" });
     expect(intro).toHaveTextContent(
@@ -39,11 +39,11 @@ describe("home", () => {
   });
 
   it("shows only the first screen when the blog is empty", () => {
-    const { container } = render(<HomeView posts={[]} />);
+    const { container } = render(<HomeView />);
     expect(screen.getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
     expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
     expect(container.querySelector("article")).toBeNull();
-    expect(container.textContent).not.toMatch(/Focus|Featured repos|Latest posts|All projects|All posts/);
+    expect(container.textContent).not.toMatch(/Focus|Featured repos|Latest post|All projects|All posts/);
   });
 });
 

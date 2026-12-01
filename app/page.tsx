@@ -11,6 +11,6 @@ export const metadata = pageMetadata({
 });
 
 export default async function Home() {
-  const posts = await getPosts();
-  return <HomeView posts={posts.slice(0, 3)} />;
+  const [latestPost] = await getPosts();
+  return <HomeView post={latestPost} />;
 }

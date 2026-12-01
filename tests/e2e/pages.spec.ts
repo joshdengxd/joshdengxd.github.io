@@ -159,7 +159,7 @@ test.describe("projects", () => {
 });
 
 test.describe("home", () => {
-  test("the personal introduction precedes latest posts and profile links remain in navigation", async ({ page }) => {
+  test("the personal introduction precedes the latest post and profile links remain in navigation", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const problems = watch(page);
     await page.goto("/");
@@ -175,7 +175,7 @@ test.describe("home", () => {
     for (const name of ["Focus", "Featured repos"]) {
       await expect(page.getByRole("region", { name })).toHaveCount(0);
     }
-    await expect(page.getByRole("region", { name: "Latest posts" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Latest post", exact: true })).toBeVisible();
     await expect(
       page.getByRole("banner").getByRole("link", { name: "GitHub" }).filter({ visible: true }),
     ).toBeVisible();
@@ -211,7 +211,7 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(`JavaScript ${javaScriptEnabled ? "on" : "off"}: home and About after the removals`, () => {
     test.use({ javaScriptEnabled });
 
-    test("latest posts match the blog index in order and link to the archive", async ({ page }) => {
+    test("only the newest blog index entry appears on the homepage with the archive link", async ({ page }) => {
       await page.goto("/blog/");
       const readPosts = async (items: ReturnType<Page["locator"]>) => {
         const firstDate = items.first().locator("time");
@@ -230,9 +230,9 @@ for (const javaScriptEnabled of [true, false]) {
           })),
         );
       };
-      const expected = (await readPosts(page.locator("main li > article"))).slice(0, 3);
+      const expected = (await readPosts(page.locator("main li > article"))).slice(0, 1);
       await page.goto("/");
-      const latest = page.getByRole("region", { name: "Latest posts" });
+      const latest = page.getByRole("region", { name: "Latest post", exact: true });
       expect(await readPosts(latest.locator("li > article"))).toEqual(expected);
       await expect(latest.getByRole("link").last()).toHaveText("All blog posts");
       await expect(latest.getByRole("link").last()).toHaveAttribute("href", "/blog/");
