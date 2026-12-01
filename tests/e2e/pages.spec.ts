@@ -159,7 +159,9 @@ test.describe("projects", () => {
 });
 
 test.describe("home", () => {
-  test("the personal introduction precedes the latest post and profile links remain in navigation", async ({ page }) => {
+  test("the personal introduction precedes the latest post and profile links remain in navigation", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const problems = watch(page);
     await page.goto("/");

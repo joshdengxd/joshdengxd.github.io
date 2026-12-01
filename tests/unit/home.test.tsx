@@ -37,7 +37,7 @@ describe("home page and 404", () => {
       html: "",
     };
     render(<HomeView post={post} />);
-    const section = within(screen.getByRole("region", { name: "Latest post", exact: true }));
+    const section = within(screen.getByRole("region", { name: "Latest post" }));
     expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual([post.title, "All blog posts"]);
     expect(section.getAllByRole("listitem")).toHaveLength(1);
   });
