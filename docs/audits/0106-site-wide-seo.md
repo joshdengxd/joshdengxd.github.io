@@ -1,6 +1,6 @@
 # Site-wide SEO audit
 
-All 15 intended pages served their expected content and were reachable within two links of the homepage. The first improvements worth making are on the blog archive and on the shared-skills project page: tell search readers what the journal covers and give project readers a direct route to an essay illustrating independent verification. The three article descriptions already identify specific experiences.
+All 15 intended pages served their expected content and were reachable within two links of the homepage. The first improvements worth making are on the blog archive and on the shared-skills project page: tell search readers what the journal covers and give project readers a direct route to related reading on how agents verify their own work. The three article descriptions already identify specific experiences.
 
 ## Snapshot and reproduction
 
@@ -124,7 +124,7 @@ The following were direct GETs (zero hops) with no X-Robots-Tag header. No inten
 | ID / priority | Affected pages | Expected and observed evidence | Impact and next action |
 |---|---|---|---|
 | F1 · Medium | Blog index | GET `/blog/` and inspect the title and description above. “A personal journal of what’s been on my mind” conveys the format but gives no example of a topic. | Readers looking for coding-agent verification or learning with AI have little basis for choosing the archive. Keep the journal voice and add one concrete subject from the published essays to its description. |
-| F2 · Medium | Shared-skills project → agent-trust essay | GET `/projects/josh-shared-skills/` and inspect its main text and anchors. “Fresh agents independently verify the behaviour and review the code” raises the verification question; no in-context link leads to `/blog/how-do-i-trust-my-agents-more/`. The essay is already reachable from the homepage. | A reader interested in the practice must find the example elsewhere. Link the verification passage to the essay using a description of what the reader will learn. |
+| F2 · Medium | Shared-skills project → agent-trust essay | GET `/projects/josh-shared-skills/` and inspect its main text and anchors. “Fresh agents independently verify the behaviour and review the code” raises the verification question; no in-context link leads to `/blog/how-do-i-trust-my-agents-more/`. The essay is already reachable from the homepage. | A reader interested in the practice must find the example elsewhere. Add a related-reading link labeled “How I ask coding agents to check their own work” near the independent-review passage. |
 | F3 · Low | All four tag archives: agents, ai, learning, verification | Compare the four tag rows above. Each description says “Blog posts tagged [tag], newest first.” All are unique; the wording adds only sort order to the title. | Readers cannot tell what the tag means in this journal. Give each tag a short scope grounded in its published posts, starting with the overlapping agents and verification lists. |
 | F4 · Low | This site project | GET `/projects/this-site/`. “This site” and “This personal site and blog, built with the shared skills.” give little context to someone seeing the project for the first time. | Name the repository or the delivery workflow it demonstrates in the project description. |
 
