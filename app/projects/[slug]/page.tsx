@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -63,10 +64,17 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             </figcaption>
           </figure>
         )}
-        {project.howItWorks.map((text) => (
-          <p className={pageStyles.projectText} key={text}>
-            {text}
-          </p>
+        {project.howItWorks.map(({ text, relatedReading }) => (
+          <Fragment key={text}>
+            <p className={pageStyles.projectText}>{text}</p>
+            {relatedReading && (
+              <p className={pageStyles.projectText}>
+                <Link className={pageStyles.link} href={relatedReading.href}>
+                  {relatedReading.label}
+                </Link>
+              </p>
+            )}
+          </Fragment>
         ))}
         <ul className={pageStyles.list}>
           {project.guideLinks.map(({ label, href }) => (
