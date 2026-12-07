@@ -26,7 +26,7 @@ describe("post heading ids", () => {
     expect(headingSlug("  --  ")).toBe("section");
   });
 
-  it("still removes ids an author writes, and leaves the footnote section out of the list", async () => {
+  it("leaves the footnote section out of the list and adds no other ids", async () => {
     const { html, headings } = await renderPostBody(
       "## Body heading\n\n[Link](#x) and a note[^1].\n\n[^1]: The note.\n\n![x](javascript:alert(1))\n",
     );

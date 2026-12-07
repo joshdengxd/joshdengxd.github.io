@@ -181,6 +181,9 @@
     top: var(--space-6);
     max-height: calc(100svh - 2 * var(--space-6));
     overflow-y: auto;
+    /* Room inside the scroll box, so focus outlines on the rail's links are not clipped. */
+    padding: var(--space-1);
+    margin: calc(-1 * var(--space-1));
     font-size: var(--step-small);
   }
 
@@ -231,6 +234,8 @@
 
 .prose h2 {
   font-size: var(--step-lead);
+  /* An "On this page" link lands the heading a little below the window's top edge. */
+  scroll-margin-top: var(--space-5);
 }
 
 .prose h3 {
