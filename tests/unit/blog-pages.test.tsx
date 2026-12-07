@@ -44,11 +44,18 @@ describe("/blog/ with the published posts", () => {
 
   it("generates the post page and one page per tag, with no hidden _none page", async () => {
     expect(await slugParams()).toEqual([
+      { slug: "agents-for-alignment-people-for-connection" },
       { slug: "how-ai-flipped-the-way-i-learn" },
       { slug: "how-my-agents-learn-the-way-i-work" },
       { slug: "how-do-i-trust-my-agents-more" },
     ]);
-    expect((await tagParams()).map((p) => p.tag).sort()).toEqual(["agents", "ai", "learning", "verification"]);
+    expect((await tagParams()).map((p) => p.tag).sort()).toEqual([
+      "agents",
+      "ai",
+      "collaboration",
+      "learning",
+      "verification",
+    ]);
   });
 
   it("lists the post and its tag pages in the sitemap", async () => {
@@ -57,7 +64,8 @@ describe("/blog/ with the published posts", () => {
     expect(urls).toContain("/blog/how-do-i-trust-my-agents-more");
     expect(urls).toContain("/blog/how-ai-flipped-the-way-i-learn");
     expect(urls).toContain("/blog/how-my-agents-learn-the-way-i-work");
-    for (const tag of ["agents", "ai", "learning", "verification"]) {
+    expect(urls).toContain("/blog/agents-for-alignment-people-for-connection");
+    for (const tag of ["agents", "ai", "collaboration", "learning", "verification"]) {
       expect(urls).toContain(`/blog/tags/${tag}`);
     }
   });
