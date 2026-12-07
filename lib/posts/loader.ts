@@ -2,13 +2,15 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parse as parseYaml, type YAMLParseError } from "yaml";
 import type { z } from "zod";
-import { findRawHtml, ImageError, renderMarkdown } from "./markdown";
+import { findRawHtml, ImageError, renderPostBody, type Heading } from "./markdown";
 import { frontMatterSchema, RESERVED_SLUGS, SLUG_PATTERN, type FrontMatter } from "./schema";
 
 export type Post = FrontMatter & {
   slug: string;
   /** Sanitized HTML of the body. */
   html: string;
+  /** The body's level-2 headings (id and text), in order, for the "On this page" list. */
+  headings: Heading[];
 };
 
 /** A post that cannot be built. The message names the file and the field, so the build log says what to fix. */
@@ -97,7 +99,7 @@ export async function parsePost(
 
   try {
     const images = { slug, dir: resolve(root, imageDir), label: `${imageDir}/` };
-    return { ...parsed.data, slug, html: await renderMarkdown(body, images) };
+    return { ...parsed.data, slug, ...(await renderPostBody(body, images)) };
   } catch (error) {
     if (error instanceof ImageError) {
       throw new PostError(file, "body", `line ${bodyLine + error.line - 1}: ${error.message}`);

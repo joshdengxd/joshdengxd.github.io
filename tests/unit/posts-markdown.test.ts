@@ -7,7 +7,7 @@ describe("the Markdown pipeline", () => {
     const html = await renderMarkdown(
       "## Title\n\nSome *emphasis* and a [link](https://example.com/).\n\n```ts\nconst a = 1;\n```\n\n| A | B |\n| - | - |\n| 1 | 2 |\n",
     );
-    expect(html).toContain("<h2>Title</h2>");
+    expect(html).toContain('<h2 id="title">Title</h2>');
     expect(html).toContain("<em>emphasis</em>");
     expect(html).toContain(
       '<a href="https://example.com/" target="_blank" rel="noopener noreferrer">link<span class="visually-hidden"> (opens in a new tab)</span></a>',

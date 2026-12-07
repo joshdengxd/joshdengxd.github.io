@@ -35,6 +35,7 @@ describe("home page and 404", () => {
       date: "2026-11-15T18:00:00Z",
       tags: [],
       html: "",
+      headings: [],
     };
     render(<HomeView post={post} />);
     const section = within(screen.getByRole("region", { name: "Latest post" }));
