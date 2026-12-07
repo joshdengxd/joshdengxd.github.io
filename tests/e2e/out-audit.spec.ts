@@ -302,7 +302,9 @@ test.describe("personal details", () => {
           allowed.includes(href) ||
           (p.path === wrapUpPost && wrapUpSources.includes(href)) ||
           (p.path === "/blog/how-ai-flipped-the-way-i-learn/" &&
-            href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8");
+            href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8") ||
+          (p.path === "/blog/agents-for-alignment-people-for-connection/" &&
+            href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff");
         expect(approved, `${p.file} links ${href}`).toBe(true);
       }
     }
