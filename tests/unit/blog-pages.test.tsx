@@ -17,6 +17,7 @@ const post = (over: Partial<Post> = {}): Post => ({
   tags: ["learning", "agents"],
   summary: "A summary.",
   html: "<p>Body</p>",
+  headings: [],
   ...over,
 });
 

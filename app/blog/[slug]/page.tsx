@@ -34,22 +34,45 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   }
   // Only a post with a model uses the client wrapper that adds the 3D viewer; every other post renders as before.
   const hasModels = post.html.includes("<figure data-model=");
+  // Post page layout (ticket #120): below 75rem one column (date and tags under the title, then the body); from 75rem the
+  // body and a sticky rail (date, tags, "On this page") sit side by side. The rail comes first in the page order, so
+  // date and tags are read before the body, as in the header before.
   return (
     <article className={styles.page}>
       <header className={styles.postHeader}>
         <h1 className={styles.postTitle}>{post.title}</h1>
-        <div className={styles.postMeta}>
-          <p className={styles.meta}>
-            <PostDate iso={post.date} />
-          </p>
-          <TagLinks tags={post.tags} />
-        </div>
       </header>
-      {hasModels ? (
-        <ModelPostBody html={post.html} className={styles.prose} />
-      ) : (
-        <div className={styles.prose} dangerouslySetInnerHTML={{ __html: post.html }} />
-      )}
+      <div className={styles.postColumns}>
+        <aside className={styles.postRail} aria-label="About this post">
+          <div className={styles.postMeta}>
+            <p className={styles.meta}>
+              <PostDate iso={post.date} />
+            </p>
+            <TagLinks tags={post.tags} />
+          </div>
+          {post.headings.length >= 2 ? (
+            <nav className={styles.toc} aria-labelledby="on-this-page">
+              <p id="on-this-page" className={styles.tocLabel}>
+                On this page
+              </p>
+              <ol>
+                {post.headings.map((h) => (
+                  <li key={h.id}>
+                    <a href={`#${h.id}`}>{h.text}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
+        </aside>
+        <div className={styles.postBody}>
+          {hasModels ? (
+            <ModelPostBody html={post.html} className={styles.prose} />
+          ) : (
+            <div className={styles.prose} dangerouslySetInnerHTML={{ __html: post.html }} />
+          )}
+        </div>
+      </div>
     </article>
   );
 }

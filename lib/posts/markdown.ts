@@ -362,8 +362,56 @@ const rehypeExternalLinks = () => (tree: object) => {
   walk(tree as HastNode);
 };
 
+/** A level-2 heading of a post: its id (the link target) and its text, for the post page's "On this page" list. */
+export type Heading = { id: string; text: string };
+
+// Ids the site's own pages use, and the footnote ids: a heading never takes one of these, it is numbered instead.
+const RESERVED_IDS = new Set(["main", "theme", "__next", "latest-posts", "footnote-label", "on-this-page"]);
+
+/** A heading id from its text: lowercase letters and digits joined by "-"; "section" when nothing is left. */
+export function headingSlug(text: string): string {
+  const slug = text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "section";
+}
+
+const textOf = (node: HastNode): string =>
+  node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");
+
+// Heading anchors (ticket #120). A step after rehype-sanitize, like pictures, so sanitizing is unchanged and ids an
+// author writes are still removed. Every level-2 heading without an id gets one made from its text; a repeated (or
+// reserved) id is numbered `-2`, `-3`. The footnote section's heading keeps its own id and is not listed. The headings
+// are collected in the file's data for the post page's "On this page" list.
+const rehypeHeadingIds = () => (tree: object, file: { data: object }) => {
+  const used = new Set(RESERVED_IDS);
+  const headings: Heading[] = [];
+  const walk = (node: HastNode) => {
+    if (isElement(node, "h2") && node.properties?.id === undefined) {
+      const text = textOf(node).trim();
+      // Footnote ids start with `user-content-`; a heading never does.
+      const slug = headingSlug(text);
+      const base = slug.startsWith("user-content-") ? `h-${slug}` : slug;
+      let id = base;
+      for (let n = 2; used.has(id); n++) {
+        id = `${base}-${n}`;
+      }
+      used.add(id);
+      node.properties = { ...node.properties, id };
+      headings.push({ id, text });
+      return;
+    }
+    node.children?.forEach(walk);
+  };
+  walk(tree as HastNode);
+  (file.data as { headings?: Heading[] }).headings = headings;
+};
+
 type Processor = {
-  process(input: { value: string; data: { images?: ImageContext } }): Promise<{ toString(): string }>;
+  process(input: { value: string; data: { images?: ImageContext } }): Promise<{ toString(): string; data: object }>;
 };
 let processor: Promise<Processor> | undefined;
 
@@ -400,6 +448,7 @@ async function buildProcessor(): Promise<Processor> {
     .use(rehypeSanitize, schema)
     .use(rehypeExternalLinks)
     .use(rehypePictures)
+    .use(rehypeHeadingIds)
     .use(dropUnknownLanguages)
     .use(rehypeShikiFromHighlighter, highlighter, {
       theme: "css-variables",
@@ -414,6 +463,15 @@ async function buildProcessor(): Promise<Processor> {
  * where the post's pictures are; without it pictures are dropped. Throws ImageError for a picture that cannot be built.
  */
 export async function renderMarkdown(markdown: string, images?: ImageContext): Promise<string> {
+  return (await renderPostBody(markdown, images)).html;
+}
+
+/** Like renderMarkdown, and also the post's level-2 headings (id and text), in order. */
+export async function renderPostBody(
+  markdown: string,
+  images?: ImageContext,
+): Promise<{ html: string; headings: Heading[] }> {
   processor ??= buildProcessor();
-  return String(await (await processor).process({ value: markdown, data: { images } }));
+  const file = await (await processor).process({ value: markdown, data: { images } });
+  return { html: String(file), headings: (file.data as { headings?: Heading[] }).headings ?? [] };
 }
