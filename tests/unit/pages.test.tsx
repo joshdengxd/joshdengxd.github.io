@@ -12,7 +12,9 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { PROJECTS } from "@/lib/projects";
 import { ABOUT_LINKS, ABOUT_TEXT } from "../about-text";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "@/lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "@/lib/site";
+import { NEW_TAB_NOTE } from "@/lib/external-links";
+import { EXAMPLE_CLOSE, EXAMPLE_STEPS, EXAMPLE_TITLE } from "../how-example-text";
 import { SKILLS } from "@/lib/skills";
 
 vi.mock("next/navigation", () => ({
@@ -152,8 +154,32 @@ describe("How this site is built", () => {
   it("has Workflow, Skills used, What it is made of and The record", () => {
     render(<HowPage />);
     expect(headings(2)).toEqual(["Workflow", "Skills used", "What it is made of", "The record"]);
-    expect(headings(3)).toEqual(["The ticket cycle", "Supporting skills"]);
+    expect(headings(3)).toEqual([EXAMPLE_TITLE, "The ticket cycle", "Supporting skills"]);
     expect(howMeta.robots).toBeUndefined();
+  });
+
+  it("walks one real ticket through the cycle, word for word, inside Workflow and with no placeholder", () => {
+    const { container } = render(<HowPage />);
+    const workflow = screen.getByRole("region", { name: "Workflow" });
+    const example = workflow.querySelector("[data-example]") as HTMLElement;
+    expect(example).not.toBeNull();
+    expect(within(example).getByRole("heading", { level: 3 })).toHaveTextContent(EXAMPLE_TITLE);
+    const rows = within(example)
+      .getAllByRole("listitem")
+      .map((li) => [li.querySelector("code")?.textContent, li.querySelector("span")?.textContent]);
+    expect(rows).toEqual(EXAMPLE_STEPS);
+    expect(example.querySelector("p")?.textContent?.split(NEW_TAB_NOTE).join("")).toBe(EXAMPLE_CLOSE);
+    expect(container.querySelector("[data-placeholder]")).toBeNull();
+    expect(container.textContent).not.toMatch(/Placeholder/);
+  });
+
+  it("links the example ticket and its pull request, in a new tab", () => {
+    render(<HowPage />);
+    expect(screen.getByRole("link", { name: opensInNewTab("The ticket") })).toHaveAttribute("href", EXAMPLE_TICKET_URL);
+    expect(screen.getByRole("link", { name: opensInNewTab("its pull request") })).toHaveAttribute(
+      "href",
+      EXAMPLE_PR_URL,
+    );
   });
 
   it("lists exactly the skills in lib/skills", () => {
@@ -162,12 +188,16 @@ describe("How this site is built", () => {
     expect(listed.sort()).toEqual(Object.keys(SKILLS).sort());
   });
 
-  it("has no issue or PR numbers, no Parts and no unused skills", () => {
+  it("has no issue or PR numbers, no Parts and no unused skills; the only issue or PR links are the example's two", () => {
     const { container } = render(<HowPage />);
     expect(container.querySelector("[data-part]")).toBeNull();
     expect(container.textContent).not.toMatch(/#\d+|Parts|not used/);
-    for (const a of container.querySelectorAll("a")) {
-      expect(a.getAttribute("href")).not.toMatch(/\/(issues|pull)\/\d+/);
+    const numbered = [...container.querySelectorAll("a")].filter((a) =>
+      /\/(issues|pull)\/\d+/.test(a.getAttribute("href") ?? ""),
+    );
+    expect(numbered.map((a) => a.getAttribute("href"))).toEqual([EXAMPLE_TICKET_URL, EXAMPLE_PR_URL]);
+    for (const a of numbered) {
+      expect(a.closest("[data-example]")).not.toBeNull();
     }
   });
 

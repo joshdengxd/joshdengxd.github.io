@@ -188,25 +188,12 @@ test("robots.txt allows everything and points at the absolute sitemap", () => {
 });
 
 test.describe("placeholders", () => {
-  test("every data-placeholder carries a visible 'Placeholder:' label, and every label is on one", () => {
-    let total = 0;
+  test("no page has a placeholder left: no data-placeholder and no 'Placeholder:' label", () => {
+    expect(pages.length).toBeGreaterThan(0); // the audit must not be vacuous
     for (const p of pages) {
       const body = p.html.replace(/<script[\s\S]*?<\/script>/g, "");
-      const marked = (body.match(/ data-placeholder(?:="[^"]*")?[ >]/g) ?? []).length;
-      const labelled = (
-        body.match(/<p [^>]*data-placeholder(?:="[^"]*")?[^>]*><span [^>]*>Placeholder:<\/span>/g) ?? []
-      ).length;
-      const labels = (p.text.match(/Placeholder:/g) ?? []).length;
-      expect(labelled, `${p.file}: placeholders without the label`).toBe(marked);
-      expect(labels, `${p.file}: a Placeholder: label that is not on a placeholder`).toBe(marked);
-      total += marked;
-    }
-    expect(total).toBeGreaterThan(0); // the audit must not be vacuous; fewer remain as pages get real text
-  });
-
-  test("the v1 pages without written text each have at least one placeholder", () => {
-    for (const path of ["/how-this-site-is-built/"]) {
-      expect(pages.find((p) => p.path === path)?.html, path).toContain("data-placeholder");
+      expect(body, `${p.file}: data-placeholder`).not.toMatch(/ data-placeholder(?:="[^"]*")?[ >]/);
+      expect(p.text, `${p.file}: a Placeholder: label`).not.toContain("Placeholder:");
     }
   });
 });

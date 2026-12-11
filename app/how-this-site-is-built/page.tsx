@@ -1,9 +1,8 @@
 import { ExternalLink } from "../_components/external-link";
 import { PageLayout, Section } from "../_components/page-layout";
 import pageStyles from "../_components/page.module.css";
-import { Placeholder } from "../_components/placeholder";
 import { pageMetadata } from "@/lib/metadata";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "@/lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "@/lib/site";
 import { SKILL_GROUPS, skillsIn } from "@/lib/skills";
 
 export const metadata = pageMetadata({
@@ -27,6 +26,26 @@ const WORKFLOW: readonly { skill: string; step: string }[] = [
   {
     skill: "land-ticket",
     step: "On my go (or when I start an unattended run): merge, deploy, and a fresh subagent checks the live site.",
+  },
+];
+
+/** One real ticket through the same cycle (the one that shaped this page), one line per skill. */
+const EXAMPLE: readonly { skill: string; step: string }[] = [
+  {
+    skill: "create-ticket",
+    step: "The page listed every part of the site with its pull request, so it needed a hand edit after each one. The ticket asked for a page that stays true without edits.",
+  },
+  {
+    skill: "refine-ticket",
+    step: "Refinement settled the new sections, seven acceptance criteria, and a test that fails when an installed skill is missing from the page.",
+  },
+  {
+    skill: "implement-and-verify-ticket",
+    step: "An agent rebuilt the page in a worktree. A fresh reviewer passed it but flagged the link alignment and the spacing between skill groups; both were fixed before the merge.",
+  },
+  {
+    skill: "land-ticket",
+    step: "After the deploy, a fresh agent fetched the live page and its three record links; all returned 200.",
   },
 ];
 
@@ -58,7 +77,22 @@ export default function Page() {
             </li>
           ))}
         </ol>
-        <Placeholder>A walk through one real ticket, from refinement to the live check, comes here.</Placeholder>
+        <div className={pageStyles.example} data-example="">
+          <h3 className={pageStyles.groupTitle}>One ticket, start to finish</h3>
+          <ol className={pageStyles.rows}>
+            {EXAMPLE.map(({ skill, step }) => (
+              <li key={skill} className={pageStyles.row}>
+                <code className={pageStyles.term}>{skill}</code>
+                <span className={pageStyles.rowText}>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <p className={pageStyles.exampleClose}>
+            From ticket to live check took about four hours.{" "}
+            <ExternalLink href={EXAMPLE_TICKET_URL}>The ticket</ExternalLink> and{" "}
+            <ExternalLink href={EXAMPLE_PR_URL}>its pull request</ExternalLink> hold the full record.
+          </p>
+        </div>
       </Section>
       <Section title="Skills used">
         {SKILL_GROUPS.map(({ group, title }) => (
