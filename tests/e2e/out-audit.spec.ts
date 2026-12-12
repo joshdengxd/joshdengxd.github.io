@@ -6,7 +6,7 @@ import { join, relative, sep } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PROJECTS } from "../../lib/projects";
 import { ABOUT_LINKS } from "../about-text";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
 
 const OUT = join(process.cwd(), "out");
 const ORIGIN = "https://joshdengxd.github.io";
@@ -188,25 +188,12 @@ test("robots.txt allows everything and points at the absolute sitemap", () => {
 });
 
 test.describe("placeholders", () => {
-  test("every data-placeholder carries a visible 'Placeholder:' label, and every label is on one", () => {
-    let total = 0;
+  test("no page has a placeholder left: no data-placeholder and no 'Placeholder:' label", () => {
+    expect(pages.length).toBeGreaterThan(0); // the audit must not be vacuous
     for (const p of pages) {
       const body = p.html.replace(/<script[\s\S]*?<\/script>/g, "");
-      const marked = (body.match(/ data-placeholder(?:="[^"]*")?[ >]/g) ?? []).length;
-      const labelled = (
-        body.match(/<p [^>]*data-placeholder(?:="[^"]*")?[^>]*><span [^>]*>Placeholder:<\/span>/g) ?? []
-      ).length;
-      const labels = (p.text.match(/Placeholder:/g) ?? []).length;
-      expect(labelled, `${p.file}: placeholders without the label`).toBe(marked);
-      expect(labels, `${p.file}: a Placeholder: label that is not on a placeholder`).toBe(marked);
-      total += marked;
-    }
-    expect(total).toBeGreaterThan(0); // the audit must not be vacuous; fewer remain as pages get real text
-  });
-
-  test("the v1 pages without written text each have at least one placeholder", () => {
-    for (const path of ["/how-this-site-is-built/"]) {
-      expect(pages.find((p) => p.path === path)?.html, path).toContain("data-placeholder");
+      expect(body, `${p.file}: data-placeholder`).not.toMatch(/ data-placeholder(?:="[^"]*")?[ >]/);
+      expect(p.text, `${p.file}: a Placeholder: label`).not.toContain("Placeholder:");
     }
   });
 });
@@ -304,7 +291,9 @@ test.describe("personal details", () => {
           (p.path === "/blog/how-ai-flipped-the-way-i-learn/" &&
             href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8") ||
           (p.path === "/blog/agents-for-alignment-people-for-connection/" &&
-            href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff");
+            href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff") ||
+          // The worked example's ticket and PR (#122), on How this site is built only.
+          (p.path === "/how-this-site-is-built/" && [EXAMPLE_TICKET_URL, EXAMPLE_PR_URL].includes(href));
         expect(approved, `${p.file} links ${href}`).toBe(true);
       }
     }

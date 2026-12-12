@@ -132,6 +132,17 @@
   margin-bottom: var(--space-3);
 }
 
+/* The worked example under the ticket cycle (How this site is built): set apart like a group, its closing line at the
+   reading measure. */
+.example {
+  margin-top: var(--space-6);
+}
+
+.exampleClose {
+  max-width: var(--measure);
+  margin-top: var(--space-5);
+}
+
 /* Project prose stays readable; wide source diagrams can use the available page width. */
 .projectText {
   max-width: var(--measure);

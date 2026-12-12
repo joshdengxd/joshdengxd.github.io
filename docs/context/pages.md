@@ -1,16 +1,16 @@
-# Pages, metadata and placeholders (ticket #7)
+# Pages and metadata (ticket #7)
 
-Read when you add or edit a page, change metadata, the sitemap or robots, the social image, or replace placeholder copy.
+Read when you add or edit a page, change metadata, the sitemap or robots, the social image, or the worked example on How this site is built.
 
 ## Routes
 `/`, `/about/`, `/projects/`, `/projects/<slug>/` (`josh-shared-skills`, `job-search-skills`, `this-site`), `/how-this-site-is-built/`, `/blog/` (and its posts and tags, see `blog.md`), `/design/` (specimen, noindex, not in the sitemap). Every other route is the 404 page.
 
 ## Data lists (no network at build)
 - `lib/projects.ts`: slug, name, repo URL, one-line summary for exactly the three public repos. Drives the Projects index, the project pages, and the sitemap. A new repo is one entry here (and the allowlists in the tests that name the three URLs).
-- `lib/skills.ts`: one line per skill in `.claude/skills/`, keyed by folder name, in two groups (ticket cycle, supporting). A unit test compares the keys with the folders both ways, so adding or removing a skill needs a line change here. The How this site is built page (Workflow, Skills used, What it is made of, The record) has no per-PR data: the record links (board, merged PRs, repo) come from `lib/site.ts`.
+- `lib/skills.ts`: one line per skill in `.claude/skills/`, keyed by folder name, in two groups (ticket cycle, supporting). A unit test compares the keys with the folders both ways, so adding or removing a skill needs a line change here. The How this site is built page (Workflow, Skills used, What it is made of, The record) has no per-PR data: the record links (board, merged PRs, repo) come from `lib/site.ts`. Its one exception is the worked example under the ticket cycle (`[data-example]`, #122): one fixed past ticket (#26) told in four steps, linking that ticket and its PR (`EXAMPLE_TICKET_URL`, `EXAMPLE_PR_URL` in `lib/site.ts`). Those are the only issue or PR links the tests allow on the page, and only inside the example; its text is compared with `tests/how-example-text.ts` (change both together).
 
 ## Placeholders
-`<Placeholder>` (`app/_components/placeholder.tsx`) renders a muted paragraph with the visible label "Placeholder:" and `data-placeholder`. List what is left: `grep -r data-placeholder out/` after a build. Replacing one with real copy is deleting the component, nothing else. All three project pages also have their written text (`whatItDoes`, `whyItExists` are required in `lib/projects.ts`, no placeholder fallback); only How this site is built retains placeholders. No check fails while placeholders remain. About has none left: its three text sections are the owner's own paragraphs (a test compares them with `tests/about-text.ts`; change both together), and the two names in "What I am learning" are plain links.
+None are left (#122): the last one, on How this site is built, became the worked example, and the `<Placeholder>` component was removed. `tests/e2e/out-audit.spec.ts` fails if any page in `out/` has `data-placeholder` or the text "Placeholder:". All three project pages have their written text (`whatItDoes`, `whyItExists` are required in `lib/projects.ts`). About: its three text sections are the owner's own paragraphs (a test compares them with `tests/about-text.ts`; change both together), and the two names in "What I am learning" are plain links.
 
 ## Metadata
 - Root layout: `title: { default, template: "%s · Xindong Deng (Josh)" }`, `metadataBase`. A page passes the bare title.
@@ -23,10 +23,10 @@ Read when you add or edit a page, change metadata, the sitemap or robots, the so
 Only what PRD-0001 allows: name "Xindong Deng (Josh)", "Alberta, Canada", past employers and titles, GitHub, LinkedIn. No city, email, phone, photo, job-search status, former-employer internals, other GitHub account or private repo. The job-search-skills page describes the public repo only. `tests/e2e/out-audit.spec.ts` scans the text and links of every page in `out/`.
 
 ## Tests
-- `tests/unit/`: `projects`, `skills`, `placeholder`, `metadata`, `pages` (home, About, Projects, project page, How this site is built, sitemap, robots).
-- `tests/e2e/out-audit.spec.ts` (no browser, both builds): every HTML page is in the sitemap or noindex, unique titles and descriptions, canonical equals sitemap URL, Open Graph and Twitter tags with absolute URLs, social image file, robots.txt, placeholder labels, personal-data scan.
+- `tests/unit/`: `projects`, `skills`, `metadata`, `pages` (home, About, Projects, project page, How this site is built, sitemap, robots).
+- `tests/e2e/out-audit.spec.ts` (no browser, both builds): every HTML page is in the sitemap or noindex, unique titles and descriptions, canonical equals sitemap URL, Open Graph and Twitter tags with absolute URLs, social image file, robots.txt, no placeholder left, personal-data scan.
 - The navigation panel is the same on every page, home included (#33): wordmark first (the one home link; on home it is the current page), then primary links, with a bottom utility row (theme icon left, GitHub and LinkedIn right; #68); the big name on home is a plain heading in the page, with the intro. `html { scrollbar-gutter: stable }` (globals.css) keeps the layout width the same on short and long pages; `tests/e2e/shell-stable.spec.ts` checks positions on every page with classic scrollbars (headless Chromium hides them unless `--hide-scrollbars` is dropped).
-- `tests/e2e/pages.spec.ts` (both builds): navigation, cards, repo links, home (first screen with no links in main, and navigation utilities with GitHub and LinkedIn) and About (no links section) with JavaScript on and off, placeholder colour.
+- `tests/e2e/pages.spec.ts` (both builds): navigation, cards, repo links, home (first screen with no links in main, and navigation utilities with GitHub and LinkedIn) and About (no links section) with JavaScript on and off, the worked example on How this site is built (text, position, links) with JavaScript on and off.
 
 ## Links to other sites
 Every link to another site (an absolute `http(s)` address whose origin is not the site's) opens in a new tab: `target="_blank"`, `rel="noopener noreferrer"` (profile links add `me`) and a visually hidden " (opens in a new tab)" at the end of the link (`.visually-hidden` in `app/globals.css`), so it is in the accessible name and works without JavaScript. Write such links with `ExternalLink` (`app/_components/external-link.tsx`); links inside the site use `Link` and get no `target`. Links in Markdown posts get the same markup from `lib/posts/markdown.ts` (see `blog.md`). `tests/e2e/external-links.spec.ts` parses every HTML file in `out/` (both builds) and fails on an external `a` without the attributes or the note, so any new external link must use the component or the pipeline.

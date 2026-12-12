@@ -1,10 +1,12 @@
 // The v1 pages in a browser (both builds): reachable from the navigation and the Projects index, the project pages
-// and their repo links, the home sections, and the visible placeholder labels.
+// and their repo links, the home sections, and the worked example on How this site is built.
 import { expect, test, type Page } from "@playwright/test";
 import { watch } from "./watch";
+import { NEW_TAB_NOTE } from "../../lib/external-links";
 import { PROJECTS } from "../../lib/projects";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "../../lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL, SITE_REPO_URL } from "../../lib/site";
 import { SKILLS } from "../../lib/skills";
+import { EXAMPLE_CLOSE, EXAMPLE_STEPS, EXAMPLE_TITLE } from "../how-example-text";
 
 const REPOS = {
   "josh-shared-skills": "https://github.com/joshdengxd/josh-shared-skills",
@@ -275,20 +277,50 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test.describe("placeholders", () => {
-  test("each one shows the label 'Placeholder:' and has data-placeholder, on every v1 page", async ({ page }) => {
-    for (const path of ["/how-this-site-is-built/"]) {
-      await page.goto(path);
-      const marked = page.locator("[data-placeholder]");
-      expect(await marked.count(), path).toBeGreaterThan(0);
-      for (const el of await marked.all()) {
-        await expect(el, path).toBeVisible();
-        await expect(el.getByText("Placeholder:", { exact: true }), path).toBeVisible();
-        await expect(el, path).toHaveCSS("color", /^rgb\(152, 166, 148\)$/); // --color-muted, dark
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`JavaScript ${javaScriptEnabled ? "on" : "off"}: the worked example on How this site is built`, () => {
+    test.use({ javaScriptEnabled });
+
+    test("one real ticket, word for word, after the cycle in Workflow, linking its ticket and PR; no placeholder", async ({
+      page,
+    }) => {
+      await page.goto("/how-this-site-is-built/");
+      const workflow = page.getByRole("region", { name: "Workflow" });
+      const example = workflow.locator("[data-example]");
+      await expect(example).toHaveCount(1);
+      // After the cycle list: the cycle's ol comes first in the section, the example follows it.
+      expect(
+        await workflow.evaluate((s) => {
+          const ol = s.querySelector("ol");
+          const ex = s.querySelector("[data-example]");
+          return (
+            !!ol && !!ex && !ex.contains(ol) && !!(ol.compareDocumentPosition(ex) & Node.DOCUMENT_POSITION_FOLLOWING)
+          );
+        }),
+      ).toBe(true);
+      await expect(example.getByRole("heading", { level: 3 })).toHaveText(EXAMPLE_TITLE);
+      const rows = example.getByRole("listitem");
+      await expect(rows).toHaveCount(EXAMPLE_STEPS.length);
+      for (const [i, [skill, step]] of EXAMPLE_STEPS.entries()) {
+        await expect(rows.nth(i).locator("code")).toHaveText(skill);
+        await expect(rows.nth(i).locator("span")).toHaveText(step);
       }
-    }
+      const close = example.locator("p");
+      await expect(close).toBeVisible();
+      expect((await close.textContent())?.split(NEW_TAB_NOTE).join("")).toBe(EXAMPLE_CLOSE);
+      for (const [name, href] of [
+        ["The ticket", EXAMPLE_TICKET_URL],
+        ["its pull request", EXAMPLE_PR_URL],
+      ] as const) {
+        const link = close.getByRole("link", { name: `${name}${NEW_TAB_NOTE}`, exact: true });
+        await expect(link).toHaveAttribute("href", href);
+        await expect(link).toHaveAttribute("target", "_blank");
+      }
+      await expect(page.locator("[data-placeholder]")).toHaveCount(0);
+      await expect(page.getByText("Placeholder:")).toHaveCount(0);
+    });
   });
-});
+}
 
 test.describe("how this site is built", () => {
   test("no issue or PR numbers, the installed skills, and the three record links", async ({ page }) => {
@@ -300,8 +332,19 @@ test.describe("how this site is built", () => {
       "The record",
     ]);
     await expect(page.locator("[data-part]")).toHaveCount(0);
-    const hrefs = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-    expect(hrefs.filter((h) => /#\d+|\/(issues|pull)\/\d+/.test(h))).toEqual([]);
+    // The only issue or PR links are the worked example's two, and they sit inside it.
+    const numbered = await page
+      .locator("main a")
+      .evaluateAll((as) =>
+        as
+          .map((a) => ({ href: a.getAttribute("href") ?? "", inExample: !!a.closest("[data-example]") }))
+          .filter(({ href }) => /#\d+|\/(issues|pull)\/\d+/.test(href)),
+      );
+    expect(numbered).toEqual([
+      { href: EXAMPLE_TICKET_URL, inExample: true },
+      { href: EXAMPLE_PR_URL, inExample: true },
+    ]);
+    await expect(page.locator("main")).not.toContainText(/#\d+/);
     for (const name of Object.keys(SKILLS)) {
       await expect(page.locator("[data-skill-group] code", { hasText: new RegExp(`^${name}$`) })).toHaveCount(1);
     }
