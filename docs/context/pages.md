@@ -1,6 +1,6 @@
-# Pages, metadata and placeholders (ticket #7)
+# Pages and metadata (ticket #7)
 
-Read when you add or edit a page, change metadata, the sitemap or robots, the social image, or replace placeholder copy.
+Read when you add or edit a page, change metadata, the sitemap or robots, the social image, or the worked example on How this site is built.
 
 ## Routes
 `/`, `/about/`, `/projects/`, `/projects/<slug>/` (`josh-shared-skills`, `job-search-skills`, `this-site`), `/how-this-site-is-built/`, `/blog/` (and its posts and tags, see `blog.md`), `/design/` (specimen, noindex, not in the sitemap). Every other route is the 404 page.

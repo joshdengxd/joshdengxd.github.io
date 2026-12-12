@@ -6,7 +6,7 @@ import { join, relative, sep } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PROJECTS } from "../../lib/projects";
 import { ABOUT_LINKS } from "../about-text";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
 
 const OUT = join(process.cwd(), "out");
 const ORIGIN = "https://joshdengxd.github.io";
@@ -291,7 +291,9 @@ test.describe("personal details", () => {
           (p.path === "/blog/how-ai-flipped-the-way-i-learn/" &&
             href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8") ||
           (p.path === "/blog/agents-for-alignment-people-for-connection/" &&
-            href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff");
+            href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff") ||
+          // The worked example's ticket and PR (#122), on How this site is built only.
+          (p.path === "/how-this-site-is-built/" && [EXAMPLE_TICKET_URL, EXAMPLE_PR_URL].includes(href));
         expect(approved, `${p.file} links ${href}`).toBe(true);
       }
     }

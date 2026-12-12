@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { watch } from "./watch";
 import { PROJECTS } from "../../lib/projects";
 import { ABOUT_LINKS } from "../about-text";
-import { MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
+import { EXAMPLE_PR_URL, EXAMPLE_TICKET_URL, MERGED_PRS_URL, PROJECT_BOARD_URL } from "../../lib/site";
 
 const HOME_LABEL = "Josh Deng, home";
 const NAV = [
@@ -346,6 +346,9 @@ test.describe("personal details", () => {
       ...ABOUT_LINKS.map((l) => l.href), // Matt Pocock and Lauren Tan, in About (ticket #35)
       PROJECT_BOARD_URL,
       MERGED_PRS_URL,
+      // The worked example's ticket and PR on How this site is built (#122).
+      EXAMPLE_TICKET_URL,
+      EXAMPLE_PR_URL,
     ];
     for (const href of outside) {
       expect(allowed.includes(href), href).toBe(true);
