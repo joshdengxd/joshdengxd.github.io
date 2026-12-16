@@ -290,7 +290,7 @@ test.describe("personal details", () => {
           (p.path === wrapUpPost && wrapUpSources.includes(href)) ||
           (p.path === "/blog/how-ai-flipped-the-way-i-learn/" &&
             href === "https://www.youtube.com/watch?v=vq5WhoPCWQ8") ||
-          (p.path === "/blog/agents-for-alignment-people-for-connection/" &&
+          (["/blog/agents-for-alignment-people-for-connection/", "/blog/my-agents-got-an-inbox/"].includes(p.path) &&
             href === "https://github.com/joshdengxd/josh-shared-skills/tree/main/skills/agent-handoff") ||
           // The worked example's ticket and PR (#122), on How this site is built only.
           (p.path === "/how-this-site-is-built/" && [EXAMPLE_TICKET_URL, EXAMPLE_PR_URL].includes(href));
