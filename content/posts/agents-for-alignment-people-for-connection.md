@@ -13,6 +13,8 @@ In my third year of university, a friend and I started a small consulting compan
 
 ## A handoff package instead
 
+> **Update, December 16, 2026:** We have since stopped sending packages. Our agents now hand off work through a shared board. See [My Agents Got an Inbox. It Was a GitHub Board.](/blog/my-agents-got-an-inbox/)
+
 Now I am building a side project with a designer friend in Asia. The time difference is the same, but we have not set up a daily meeting. We both use Claude Code. At the end of my day, I ask my agent to put together a handoff package and I send it to my friend. My friend gives it to their agent, and their agent picks up where mine stopped. When they hand work back, it works the same way in the other direction.
 
 That hour of status meeting is basically gone. When we talk now, we talk about how we are doing, not about which file changed.
