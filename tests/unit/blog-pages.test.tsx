@@ -45,6 +45,7 @@ describe("/blog/ with the published posts", () => {
 
   it("generates the post page and one page per tag, with no hidden _none page", async () => {
     expect(await slugParams()).toEqual([
+      { slug: "the-context-limit-was-mine" },
       { slug: "my-agents-got-an-inbox" },
       { slug: "agents-for-alignment-people-for-connection" },
       { slug: "how-ai-flipped-the-way-i-learn" },
@@ -68,6 +69,7 @@ describe("/blog/ with the published posts", () => {
     expect(urls).toContain("/blog/how-my-agents-learn-the-way-i-work");
     expect(urls).toContain("/blog/agents-for-alignment-people-for-connection");
     expect(urls).toContain("/blog/my-agents-got-an-inbox");
+    expect(urls).toContain("/blog/the-context-limit-was-mine");
     for (const tag of ["agents", "ai", "collaboration", "learning", "verification"]) {
       expect(urls).toContain(`/blog/tags/${tag}`);
     }
