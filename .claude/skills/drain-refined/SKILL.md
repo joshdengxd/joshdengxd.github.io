@@ -38,13 +38,13 @@ loop:
   land:   finished groups go through one queue, one at a time:
           bring up to date -> verify -> fix rounds -> PR + CI -> land
   on failure: split the group into single tickets and retry each once
-  re-query once every planned group has landed or been skipped
+  re-query once every planned group has landed, been skipped or become blocked
 ```
 Building is parallel, landing is not. Two groups may build at the same time only when neither depends on the other and they are not expected to touch the same files; when unsure, start the second only after the first has landed. Only the group at the front of the queue is verified, so its result holds for the default branch it is about to join.
 
-**Shared resources.** Agents working at once will ruin each other's results on anything only one session can use at a time, and too many heavy programs can bring the machine down. The driver gives every subagent the list of such resources and the absolute lock folder, `<main checkout>/<scratch>/locks/`.
+**Shared resources.** Agents working at once will ruin each other's results on anything only one session can use at a time, and too many heavy programs can bring the machine down. The driver gives every subagent the list of such resources and the absolute lock folder, `<main checkout>/<scratch>/locks/`, which it creates at the start of the run.
 - To use a resource, create the folder `<locks>/<resource>` (creating it fails if it exists, so only one session wins) and write in it who holds it, for what and since when. Hold it only for the command that needs it, and remove it afterwards, also after a failure.
-- If it is taken, wait and retry, up to the max wait, then return `{"status":"failed","kind":"lock","reason":"..."}`. That is neither a ticket failure nor a fix round: the driver checks the lock and starts the same step again, at most twice; if the lock still cannot be had, stop the run and report who holds it.
+- If it is taken, wait and retry, up to the max wait, then commit and push any work and return `{"status":"failed","kind":"lock","branch":"...","worktree":"...","sha":"...","reason":"..."}`. That is neither a ticket failure nor a fix round: the driver checks the lock and starts the same step again in that worktree, at most twice; if the lock still cannot be had, stop the run and report who holds it.
 - A subagent never removes someone else's lock. The driver looks for stale locks at the start of the run, whenever a subagent ends and on every lock failure, and clears one only after confirming its holder has ended.
 
 ### 1. Candidates
@@ -60,7 +60,7 @@ With 3 or fewer candidates, each ticket is its own group, in dependency order. O
 Order: what others build on first, narrow before wide. For each group it also names the earlier groups that must land before it starts, because it depends on them or touches the same files. Last line:
 `{"groups":[{"tickets":[N,...],"theme":"...","after":[<group numbers>],"why":"..."}]}`
 
-A group may start once every group in its `after` list has landed or been finally skipped (its split retries included); then re-check its tickets' dependencies, since a skipped one makes it blocked.
+A group may start once every group in its `after` list has landed, been finally skipped (its split retries included) or become blocked. Then re-check its tickets' dependencies: a ticket whose dependency did not land is blocked, so it is dropped from the group and stays in Refined while the rest of the group continues. A group with no tickets left is blocked.
 
 Without a planner, the driver sets the same order from the tickets' "Depends on" lines and the "Where" section of their refinement summaries.
 
@@ -75,9 +75,10 @@ Prompt the implementer with the ticket numbers, the theme, the run folder, the l
 Last line: `{"status":"ok","branch":"...","worktree":"...","sha":"<pushed head>","report":"..."}` or `{"status":"failed","ticket":N,"kind":"needs-refinement|other","reason":"..."}`.
 
 ### 4. Bring up to date, then verify (two fresh subagents, never told each other's results or the implementer's reasoning)
-If the default branch has moved since this group branched (another group landed, or anything else was merged), a fresh implementer subagent first merges the latest default branch into it (no rebase, no force-push), resolves conflicts, reruns every check, pushes and returns the new `sha`. This is not a fix round by itself:
-- checks that are red after the merge go to a fix round (section 5);
-- a conflict it cannot resolve says nothing about the ticket: build the group again from the latest default branch, once, on a new branch (close its PR, if it has one, with a comment linking the new branch). Only if that fails too does the group fail (section 8).
+If the default branch has moved since this group branched or was last brought up to date (another group landed, or anything else was merged), a fresh implementer subagent first merges the latest default branch into it (no rebase, no force-push), resolves conflicts, and reruns every check. Last line: `{"status":"ok|red|conflict","sha":"...","report":"..."}`. This is not a fix round by itself:
+- `ok`: it pushed the merge; verify the new `sha`;
+- `red`: it pushed the merge but a check fails; go to a fix round (section 5) with its report;
+- `conflict`: it could not resolve the conflict, aborted the merge and pushed nothing. That says nothing about the ticket: build the group again from the latest default branch, once, on a new branch (close its PR, if it has one, with a comment linking the new branch). Only if that fails too does the group fail (section 8).
 
 Both verifiers get: the criteria file, the worktree, the commit `sha`, the run folder, the lock folder and its resources. Both first confirm the worktree's HEAD is that commit and echo it back.
 - **Behaviour verifier** (`implement-and-verify-ticket` step 4). Prompt: "You are the verifier; do not start subagents." It starts the app with the run command on a free port (taking the lock for any shared resource), confirms it serves this build, checks every `local` criterion, runs only probes a criterion names (in a temporary clone under the run folder, removed afterwards), and stops the server before returning. Read-only otherwise. It writes the criteria table as markdown to its report. Last line: `{"sha":"...","all_met":true|false,"open":"...","report":"..."}` (`all_met` covers `local` criteria only).
