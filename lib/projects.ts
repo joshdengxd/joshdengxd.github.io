@@ -25,7 +25,7 @@ export const PROJECTS: readonly Project[] = [
     slug: "josh-shared-skills",
     name: "josh-shared-skills",
     repoUrl: repoUrl("josh-shared-skills"),
-    summary: "Agent skills for the delivery cycle: refine, build and evaluate, ship, investigate with data.",
+    summary: "Agent skills for the delivery cycle: refine, build and evaluate, run at scale, ship.",
     whatItDoes: [
       "A set of agent skills for a team's delivery cycle, from a vague ticket to a production release. They work with Claude Code and Codex.",
     ],
@@ -56,10 +56,10 @@ export const PROJECTS: readonly Project[] = [
     diagram: {
       src: "/projects/josh-shared-skills/cycle.svg",
       width: 1280,
-      height: 780,
-      alt: "Delivery cycle: refine, build and evaluate, run at scale, ship, investigate with data, foundations",
+      height: 660,
+      alt: "Delivery cycle: refine, build and evaluate, run at scale, ship, foundations",
       caption:
-        "The shared skills delivery cycle. The diagram includes optional staging and production tools; each project configures the stages it uses.",
+        "The shared skills delivery cycle. The staging and production steps are optional; each project configures the stages it uses.",
     },
     whyItExists: [
       "These are the ways of working with agents that have worked best for me lately. I put them together as one set so they can be reused in any project. They are also a demo of my idea of this workflow, from a ticket to a live change that has been checked.",

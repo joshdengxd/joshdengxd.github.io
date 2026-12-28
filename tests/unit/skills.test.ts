@@ -16,7 +16,7 @@ describe("lib/skills", () => {
     expect(installed.filter((name) => !(name in SKILLS))).toEqual([]);
   });
 
-  it("puts the six ticket-cycle skills and the three supporting skills in their groups", () => {
+  it("puts the six ticket-cycle skills and the two supporting skills in their groups", () => {
     expect(skillsIn("ticket-cycle").map((s) => s.name)).toEqual([
       "create-ticket",
       "refine-ticket",
@@ -25,7 +25,7 @@ describe("lib/skills", () => {
       "land-ticket",
       "drain-refined",
     ]);
-    expect(skillsIn("supporting").map((s) => s.name)).toEqual(["current-docs", "agent-context-template", "wrap-up"]);
+    expect(skillsIn("supporting").map((s) => s.name)).toEqual(["current-docs", "wrap-up"]);
     expect(SKILL_GROUPS.map((g) => g.group)).toEqual(["ticket-cycle", "supporting"]);
   });
 

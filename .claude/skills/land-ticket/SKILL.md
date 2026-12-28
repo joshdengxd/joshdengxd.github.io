@@ -7,12 +7,10 @@ description: Land a ticket's verified PR and follow it through - confirm checks,
 
 Last agent stage of the ticket workflow: create -> refine -> implement and verify -> land. The request to land (a person's "land it" when driving step by step, where they may have reviewed the PR by hand, or starting `drain-refined`, where the machine gates alone decide) starts it; this skill does the follow-through so nothing is skipped. The machine gates below run in both modes and must pass.
 
-## Workflow states (shared by the ticket skills)
-Backlog -> Refined -> In progress -> In review -> Done.
-This skill moves a ticket from In progress to **In review** (merged, deployed and re-checked; step by step, the person tries it), or straight to **Done** when the project sets "Landed tickets go to: Done" (the deployed check is the gate; the person samples). When states are labels, each move replaces the previous state label. The user's "land it" request is the approval for the merge, for the landing steps listed in the PR body, for the state move and for the landing comment.
+## State and settings
+States: Backlog -> Refined -> In progress -> In review -> Done. This skill moves a ticket from In progress to **In review** (merged, deployed and re-checked; a person tries it), or straight to **Done** when the project sets "Landed tickets go to: Done" (the deployed check is the gate; the person samples). When states are labels (default `in-review`), a move replaces the previous state label. The user's "land it" request is the approval for the merge, for the landing steps listed in the PR body, for the state move and for the landing comment.
 
-## Project settings
-Read the project's `AGENTS.md` (section "Ticket workflow settings"): tracker and repo, identity (use it for every merge, API call and comment), default branch, how states are shown (board column or label; default label `in-review`), merge method (default squash), landed tickets go to (default In review), max wait (default 30 minutes), the deploy workflow, the deployed URL, and how to tell which commit is deployed. If a setting is missing, use the default and say so; where there is no default, ask. Deploy settings have no default; re-read them after the merge, since the ticket being landed may be the one that defines them.
+Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every merge, API call and comment. If a setting is missing, use the default (merge method: squash; landed tickets go to: In review; max wait: 30 minutes) and say so; where there is no default, ask. Deploy settings have no default; re-read them after the merge, since the ticket being landed may be the one that defines them.
 
 ## Inputs
 - PR number (or the ticket number; then find its open PR).
