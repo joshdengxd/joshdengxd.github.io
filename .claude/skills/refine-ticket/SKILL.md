@@ -7,12 +7,10 @@ description: Work through a ticket (Jira or GitHub issue) with the user until it
 
 Second stage of the ticket workflow: create -> refine -> implement and verify -> land. A short conversation that replaces guessing later. The agent researches and proposes; the user decides.
 
-## Workflow states (shared by the ticket skills)
-Backlog -> Refined -> In progress -> In review -> Done.
-This skill moves a ticket from Backlog to **Refined** (or keeps it in Refined when re-run). A ticket reaches Done by a person, or by `land-ticket` when the project sets "Landed tickets go to: Done". When states are labels, each move replaces the previous state label.
+## State and settings
+States: Backlog -> Refined -> In progress -> In review -> Done. This skill moves a ticket from Backlog to **Refined** (or keeps it there when re-run). When states are labels (default `refined`), a move replaces the previous state label.
 
-## Project settings
-Read the project's `AGENTS.md` (section "Ticket workflow settings"): tracker and repo, identity (the account to post as), how states are shown (board column or label; default label `refined`), the project's docs (PRDs, context index), and the ticket drafts folder. If a setting is missing, use the default below and say so; where there is no default, ask.
+Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every tracker call. If a setting is missing, use the default and say so; where there is no default, ask.
 
 ## Stage 1: Read
 Open the ticket, its comments, linked items, its PRD if any, and the tickets it depends on. If the ticket already carries a refinement summary, start from it. If it is closed or Done, ask before doing anything. If a dependency is not landed yet, say so.

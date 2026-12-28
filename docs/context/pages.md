@@ -37,11 +37,11 @@ The content footer is removed (#68). On phones the enhanced Menu button controls
 
 `lib/projects.ts` stores each project's What it does, How it works and Why it exists paragraphs, guide links and optional diagram metadata. The shared project page renders these at build time; summaries, slugs and metadata are independent of the longer explanation. Internal guide links use Link; external guides use ExternalLink.
 
-The two README diagrams are unchanged, checked-in SVGs, served locally without runtime GitHub requests. Each has intrinsic dimensions, responsive sizing, descriptive alt text, a caption and a same-tab full-size link that works without JavaScript. The original light background is part of each SVG and remains in both site themes. The shared skills diagram describes the broader toolkit, including optional staging and production tools; it is not this site's deployment architecture.
+The two README diagrams are unchanged, checked-in SVGs, served locally without runtime GitHub requests. Each has intrinsic dimensions, responsive sizing, descriptive alt text, a caption and a same-tab full-size link that works without JavaScript. The original light background is part of each SVG and remains in both site themes. The shared skills diagram describes the broader toolkit, including optional staging and production steps; it is not this site's deployment architecture.
 
 | Local asset | Upstream source | Git blob SHA |
 |---|---|---|
-| `public/projects/josh-shared-skills/cycle.svg` | [shared skills delivery cycle](https://github.com/joshdengxd/josh-shared-skills/blob/main/assets/cycle.svg) | `0834829af75e544e17c17e43ea1879bc66e305fe` |
+| `public/projects/josh-shared-skills/cycle.svg` | [shared skills delivery cycle](https://github.com/joshdengxd/josh-shared-skills/blob/main/assets/cycle.svg) | `166b6b7d4e85376b40437928477cbff706bdffee` |
 | `public/projects/job-search-skills/pipeline.svg` | [job-search pipeline](https://github.com/joshdengxd/job-search-skills/blob/main/assets/pipeline.svg) | `dda5f275a0f51c95c6160208018462f5d7de10c3` |
 
 Update these assets deliberately from their upstream sources; there is no automatic synchronization. `tests/e2e/pages.spec.ts` covers How it works text, guide links, locally loaded diagrams and full-size links with and without JavaScript, in both themes and at mobile and desktop widths.

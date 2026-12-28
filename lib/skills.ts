@@ -24,19 +24,15 @@ export const SKILLS: Readonly<Record<string, { group: SkillGroup; line: string }
   },
   "drain-refined": {
     group: "ticket-cycle",
-    line: "The unattended run: takes every Refined ticket through implement, verify, PR and landing with machine gates only.",
+    line: "The unattended run: builds independent Refined tickets in parallel, then verifies and lands them one at a time with machine gates only.",
   },
   "current-docs": {
     group: "supporting",
     line: "Looks up the current docs for the exact library versions in use before code is written or reviewed.",
   },
-  "agent-context-template": {
-    group: "supporting",
-    line: "Keeps the repository's agent context (AGENTS.md and a small index) accurate.",
-  },
   "wrap-up": {
     group: "supporting",
-    line: "End-of-session routine: save what worked, update the docs, tidy, commit.",
+    line: "End-of-session routine: put what worked where the next session will find it, update the docs, tidy, commit.",
   },
 };
 

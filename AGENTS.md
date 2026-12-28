@@ -16,7 +16,7 @@ Everything in this repo and on GitHub (code, docs, issues, PRs, commits, comment
 5. The user samples the live site (step by step, tries it); a problem reopens the issue with a comment.
 6. `wrap-up` at the end of a session.
 
-Two modes. Anything agents, code or tests can verify is verified that way in both: checks, a fresh behaviour verifier, a fresh code reviewer, CI on the PR and a fresh deployed check. **Unattended** (`drain-refined`) is the ticket factory: it runs steps 3-4 for every Refined ticket (grouped PRs, fresh verifiers, bounded fix rounds) with no manual approval or verification inside the run, because that would stop it. The user starting it is the approval for its merges and landing steps; tickets end in Done once their deployed check passes, and the user samples the results. **Step by step** (steps 1-5, one ticket at a time) is how the user tests and debugs the workflow itself or steers one ticket: the user verifies and approves by hand, on top of the machine gates. Drain needs Commands and Deploy set first. Irreversible actions outside the repository stay with the user in both modes.
+Two modes. Anything agents, code or tests can verify is verified that way in both: checks, a fresh behaviour verifier, a fresh code reviewer, CI on the PR and a fresh deployed check. **Unattended** (`drain-refined`) is the ticket factory: it runs steps 3-4 for every Refined ticket (grouped PRs, independent groups built in parallel and landed one at a time, fresh verifiers, bounded fix rounds) with no manual approval or verification inside the run, because that would stop it. The user starting it is the approval for its merges and landing steps; tickets end in Done once their deployed check passes, and the user samples the results. **Step by step** (steps 1-5, one ticket at a time) is how the user tests and debugs the workflow itself or steers one ticket: the user verifies and approves by hand, on top of the machine gates. Drain needs Commands and Deploy set first. Irreversible actions outside the repository stay with the user in both modes.
 
 ## Ticket workflow settings
 (read by create-ticket, refine-ticket, implement-and-verify-ticket, verify-against-criteria, land-ticket, drain-refined)
@@ -36,7 +36,8 @@ Two modes. Anything agents, code or tests can verify is verified that way in bot
 - Checks: the Commands section below
 - Browser checks (Chrome DevTools MCP): before merge, locally against `out/` served by the run command; after merge, against the live site https://joshdengxd.github.io
 - Deploy: `.github/workflows/deploy.yml` on push to main, daily (skips build and deploy when the live commit already equals main's head), or by hand (the `force` input redeploys regardless) -> https://joshdengxd.github.io; deployed commit: `<meta name="commit">` on every page holds the full SHA of the build
-- Max fix rounds: 3
+- Max fix rounds: 3; max parallel groups (`drain-refined`): 3
+- One session at a time: port 4173, which every e2e run uses (each worktree has its own `out/`)
 
 ## Commands
 Node 26 (`.nvmrc`). Install: `npm ci`; once per machine for e2e: `npx playwright install chromium`; optional, for `npm run e2e:webkit` (local and verification only, not CI, to keep CI cost low): `npx playwright install webkit`.

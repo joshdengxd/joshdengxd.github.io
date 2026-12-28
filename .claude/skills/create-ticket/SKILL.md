@@ -7,15 +7,13 @@ description: Turn a PRD (or a single request) into well-formed tickets - drafts 
 
 First stage of the ticket workflow: create -> refine -> implement and verify -> land. A ticket written well here saves a round of guessing in every later stage.
 
-## Workflow states (shared by the ticket skills)
-Backlog -> Refined -> In progress -> In review -> Done.
-This skill puts tickets in **Backlog**. A ticket reaches Done by a person, or by `land-ticket` when the project sets "Landed tickets go to: Done". When states are labels, each move replaces the previous state label.
+## State and settings
+States: Backlog -> Refined -> In progress -> In review -> Done. This skill puts tickets in **Backlog**.
 
-## Project settings
-Read the project's `AGENTS.md` (section "Ticket workflow settings"): tracker and repo, identity (the account to create tickets as), labels, how states are shown (board column or label), and the drafts folder. If a setting is missing, use the default below and say so; where there is no default, ask.
-- Drafts folder: `drafts/tickets/` (must be git-ignored).
-- Labels: `ticket`, plus `prd-NNNN` when the ticket comes from a PRD.
-- States: board column if the project has a board; otherwise no label means Backlog.
+Read "Ticket workflow settings" in the project's `AGENTS.md` (the README of josh-shared-skills has the block to copy), and use its identity for every tracker call. If a setting is missing, use the default and say so; where there is no default, ask. Defaults here:
+- drafts folder `drafts/tickets/` (must be git-ignored);
+- labels `ticket`, plus `prd-NNNN` when the ticket comes from a PRD;
+- states as board columns if the project has a board; otherwise no label means Backlog.
 
 ## Inputs
 - A PRD file (preferred), or a description of one piece of work, or deferred-work drafts prepared by `refine-ticket` (already approved there: skip to step 5).

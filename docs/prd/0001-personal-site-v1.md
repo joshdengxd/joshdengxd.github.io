@@ -78,7 +78,7 @@ Skeletons use clearly marked placeholder text only.
 
 Implementation notes from the architecture review are in `docs/context/static-export-notes.md`.
 
-Only the shared skills this repo uses are copied in (see `docs/context/skills-source.md`); others, such as staging deploys and release gates, are added when the site needs them.
+Only the shared skills this repo uses are copied in (see `docs/context/skills-source.md`); others, such as the production release gate, are added when the site needs them.
 
 ## Delivery
 Tickets (each refined before work starts):

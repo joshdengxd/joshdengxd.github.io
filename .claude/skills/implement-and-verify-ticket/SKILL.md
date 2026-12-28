@@ -1,18 +1,16 @@
 ---
 name: implement-and-verify-ticket
-description: Implement a refined ticket in an isolated worktree, then show it works before a PR is opened - type check, lint, unit tests and the e2e tests covering the change pass, a fresh subagent checks every local acceptance criterion (in a browser with Chrome DevTools MCP where it can be seen, otherwise by a test or command) and records evidence, and a second fresh subagent reviews the code against the criteria. Fix and re-verify with new subagents until everything passes, then open a PR (never merge). Also resumes a ticket sent back from review. Use when the user says "implement this ticket", "implement #N", or runs /implement-and-verify-ticket.
+description: Implement a refined ticket in an isolated worktree, then show it works before a PR is opened - type check, lint, unit tests and the e2e tests covering the change pass, a fresh subagent checks every local acceptance criterion (in a browser where it can be seen, otherwise by a test or command) and records evidence, and a second fresh subagent reviews the code against the criteria. Fix and re-verify with new subagents until everything passes, then open a PR (never merge). Also resumes a ticket sent back from review. Use when the user says "implement this ticket", "implement #N", or runs /implement-and-verify-ticket.
 ---
 
 # Implement and Verify Ticket
 
 Third stage of the ticket workflow: create -> refine -> implement and verify -> land. The agent that wrote the code is biased toward it, and "it compiles" is not "it works". So the gate is evidence: the project's own checks, plus every acceptance criterion checked by fresh subagents that never saw the implementer's reasoning.
 
-## Workflow states (shared by the ticket skills)
-Backlog -> Refined -> In progress -> In review -> Done.
-This skill moves a ticket from Refined (or back from In review) to **In progress** when work starts; it stays there until `land-ticket`. A ticket reaches Done by `land-ticket` when the project sets "Landed tickets go to: Done", or by a person after trying it. When states are labels, each move replaces the previous state label. The user's request to implement this ticket is the approval for that move and for comments it posts.
+## State and settings
+States: Backlog -> Refined -> In progress -> In review -> Done. This skill moves a ticket to **In progress** when work starts; it stays there until `land-ticket`. When states are labels (default `in-progress`), a move replaces the previous state label. The user's request to implement this ticket is the approval for that move and for the comments it posts.
 
-## Project settings
-Read the project's `AGENTS.md` (section "Ticket workflow settings"): tracker and repo, identity (use it for every push, PR and tracker call), default branch, how states are shown (board column or label; default label `in-progress`), check commands (type check, lint, unit, e2e), run command, max fix rounds (default 3). If a setting is missing, use the default and say so; where there is no default, ask. Commands have no default, with one exception: when this ticket's refinement is the one that defines them, use the commands it adds to `AGENTS.md` on the branch.
+Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every push, PR and tracker call. If a setting is missing, use the default (max fix rounds: 3) and say so; where there is no default, ask. Commands have none: ask, unless this ticket's refinement is the one that defines them; then use the commands it adds to `AGENTS.md` on the branch.
 
 ## Inputs
 - A ticket in Refined with its refinement summary (from `refine-ticket`), or a ticket being resumed (see step 1).
@@ -23,13 +21,13 @@ If the ticket is not refined, say so and suggest `refine-ticket` first; continue
 ## Steps
 1. **Start.**
    - **Dependencies**: every ticket in its "Depends on" line should be In review or Done. If not, say which and continue only if the user insists.
-   - **Resume or new**: look for an open PR whose only `Refs` line is this ticket. If there is one, continue on its branch: read the PR's review comments and the ticket comments since the last push, and fix what they name. Otherwise (no PR, a closed PR, or a PR shared with other tickets) create a new branch and worktree from the latest default branch; read the ticket comments for why earlier attempts failed. Never work on the default branch.
+   - **Resume or new**: look for an open PR whose only `Refs` line is this ticket. If there is one, continue on its branch: read the PR's review comments and the ticket comments since the last push, and fix what they name. If there is no open PR but a ticket comment names a pushed branch that holds only this ticket's work (an earlier run left it), continue on that branch. Otherwise (nothing to continue, a closed PR, or a branch or PR shared with other tickets) create a new branch and worktree from the latest default branch; read the ticket comments for why earlier attempts failed. Never work on the default branch.
    - **Coming back from In review** (the person found a problem): comment on open tickets that depend on this one that it is being reworked.
    - Move the ticket to **In progress**.
 2. **Implement** what the refinement summary says, following the current docs for the installed versions of every library and tool the change touches (`current-docs`); list the docs consulted for the PR. Add or update tests, including an end-to-end test for the new behaviour when the project has a suite. Do not run landing steps or change anything outside the repo (settings, labels, rulesets, hosting); those belong to `land-ticket`.
-3. **Checks.** Run type check, lint, unit tests and the end-to-end tests that cover the change. All must pass before step 4.
+3. **Checks.** Run type check, lint, unit tests and the end-to-end tests that cover the change. All must pass before step 4. If the project lists something as "One session at a time" (a fixed test port, a test account), check that no other session is using it first, and take its lock when it has one.
 4. **Behaviour check.** Spawn a NEW subagent with fresh context. Give it only: the acceptance criteria, how to start the app, and the step 3 output. It must not edit files; it may run the app, the existing tests, and any probe a criterion names (in a temporary clone, removed afterwards). It starts the app with the run command on a free port, confirms it is serving this commit, and stops it before returning. For each `local` criterion it records:
-   - how it checked: in a browser with Chrome DevTools MCP when the behaviour is visible there, otherwise by running a test or command;
+   - how it checked: in a browser (whichever browser tool the session has) when the behaviour is visible there, otherwise by running a test or command;
    - what it saw, with evidence (screenshot, test or command output, any console error or failed network call);
    - status: **met**, **not met**, or **could not check** (with the reason).
    `PR` and `deployed` criteria are listed as **on PR** or **after merge**, not judged.
